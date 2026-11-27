@@ -10,10 +10,10 @@
   - [x] Criar helper/accessor para preço efetivo da variação (`price_override ?? product->base_price`), scopes reutilizáveis e checagem de disponibilidade comercial e de estoque.
   - [x] Criar factories determinísticas para testes automatizados.
 
-- [ ] **Fase 3: Autenticação, Middlewares e Policies de Autorização**
-  - [ ] Configurar autenticação e checagem de perfil (`admin` vs `customer`).
-  - [ ] Criar middleware `EnsureUserIsAdmin` para rotas administrativas.
-  - [ ] Criar `OrderPolicy` para restringir visualização de pedidos ao dono ou ao admin.
+- [x] **Fase 3: Autenticação, Middlewares e Policies de Autorização**
+  - [x] Configurar autenticação via sessão e Blade (`login`, `cadastro`, `logout`, recuperação/reset de senha via `MAIL_MAILER=log`, anti-enumeração e rate limiting) e checagem de perfil (`admin` vs `customer`, cadastro público restrito a `UserRole::Customer`).
+  - [x] Criar middleware `EnsureUserIsAdmin` registrado em `bootstrap/app.php` para rotas administrativas e redirecionamentos seguros por perfil.
+  - [x] Criar `OrderPolicy` para restringir visualização de pedidos ao dono autenticado ou ao admin (bloqueando pedidos visitantes sem `user_id` para clientes).
 
 - [ ] **Fase 4: Form Requests, Services e Controllers**
   - [ ] Criar `FormRequest`s para categorias, produtos, variações, checkout, atualização de pedidos e configurações da loja.

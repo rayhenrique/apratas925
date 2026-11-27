@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
 
-> **Estado atual do projeto:** Fase 1 concluída (setup base, isolamento de bancos/usuários MySQL, configurações, migrations, seeders idempotentes e suíte de validação inicial). O checkout via **Mercado Pago** está postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`), mantendo a estrutura de banco preservada.
+> **Estado atual do projeto:** Fases 1, 2 e 3 concluídas (setup base, isolamento de bancos/usuários MySQL, models/enums/factories, autenticação nativa via sessão/Blade, middleware `admin` e `OrderPolicy`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log` (SMTP real na VPS).
 
 ---
 
@@ -92,6 +92,15 @@ Acesse no navegador: `http://127.0.0.1:8000`
 ### Parar os servidores
 
 - Pressione `Ctrl + C` em cada terminal em execução, ou finalize os processos pelo ID (`Stop-Process -Id <PID>`).
+
+---
+
+## Rotas de Autenticação e Áreas Protegidas (Fase 3)
+
+- **Públicas (`guest`):** `/login`, `/cadastro`, `/esqueci-minha-senha`, `/redefinir-senha/{token}`
+- **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)
+- **Administrativas (`auth` + `admin`):** `/admin` (`EnsureUserIsAdmin`)
+- **Recuperação de senha local:** os links de redefinição são registrados em `storage/logs/laravel.log` (`MAIL_MAILER=log`); envio via SMTP real será configurado na etapa de VPS.
 
 ---
 

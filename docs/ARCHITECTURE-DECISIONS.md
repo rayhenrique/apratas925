@@ -53,6 +53,13 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - Exigir que a disponibilidade comercial (`availableForSale` / `isAvailableForSale`) valide variação ativa com estoque suficiente, produto ativo não excluído e categoria ativa não excluída, aproveitando relações já carregadas (`relationLoaded()`) para evitar consultas N+1.
   - Configurar `OrderItem::productVariant()` com `withTrashed()` para manter acesso ao histórico de pedidos mesmo após soft delete da variação.
 
+### AD-11 — Autenticação Nativa, `EnsureUserIsAdmin` e `OrderPolicy` (Fase 3)
+- **Decisão:**
+  - Implementar autenticação nativa via sessão e Blade (`AuthenticatedSessionController`, `RegisteredUserController`, `PasswordResetLinkController`, `NewPasswordController`) com `FormRequest`s dedicados, `Hash::make()`, CSRF, regeneração/invalidação de sessão, rotação de token e rate limiters (`auth-login`, `auth-register`, `auth-password-reset` + throttle por e-mail+IP de 5 tentativas no login).
+  - Restringir o cadastro público exclusivamente a `UserRole::Customer`, ignorando qualquer campo `role` enviado no payload, e aplicar redirecionamentos seguros por perfil (impedindo Open Redirect e redirecionamento de clientes para `/admin`).
+  - Registrar o alias de middleware `'admin' => EnsureUserIsAdmin::class` em `bootstrap/app.php` e a `OrderPolicy` em `AppServiceProvider`, exigindo proprietário autenticado (`user_id === user->id`) ou administrador; pedidos visitantes (`user_id === null`) retornam `false` na policy de proprietário até a implementação da consulta por token na Fase 4.
+  - Impedir enumeração de contas na recuperação de senha retornando resposta idêntica para e-mails existentes e inexistentes, operando localmente com `MAIL_MAILER=log` (SMTP real postergado para a VPS).
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
