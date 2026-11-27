@@ -1,0 +1,37 @@
+# TASKS — Plano de Execução Sequencial (`apratas925.com`)
+
+- [ ] **Fase 1: Setup, Envs e Migrations / Seeders**
+  - [ ] Configurar projeto Laravel (PHP 8.2+), conexão MySQL 8.0+, variáveis `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_PUBLIC_KEY`, `MERCADO_PAGO_WEBHOOK_SECRET` e `STORE_WHATSAPP_NUMBER` no `.env`.
+  - [ ] Criar migrations de `categories`, `products`, `product_images`, `product_variants`, `orders`, `order_items`, `payment_transactions` e `store_settings` com chaves estrangeiras e índices.
+  - [ ] Criar seeders iniciais (`AdminUserSeeder`, `StoreSettingSeeder` e seeder opcional de catálogo Prata 925).
+
+- [ ] **Fase 2: Models, Relacionamentos, Casts e Factories**
+  - [ ] Implementar Models `Category`, `Product`, `ProductImage`, `ProductVariant`, `Order`, `OrderItem`, `PaymentTransaction` e `StoreSetting` com `$fillable`, casts (`decimal:2`, `boolean`, `array`, `datetime`, enums) e `SoftDeletes` onde aplicável.
+  - [ ] Criar helper/accessor para preço efetivo da variação (`price_override ?? product->base_price`) e checagem de estoque.
+  - [ ] Criar factories para testes automatizados.
+
+- [ ] **Fase 3: Autenticação, Middlewares e Policies de Autorização**
+  - [ ] Configurar autenticação e checagem de perfil (`admin` vs `customer`).
+  - [ ] Criar middleware `EnsureUserIsAdmin` para rotas administrativas.
+  - [ ] Criar `OrderPolicy` para restringir visualização de pedidos ao dono ou ao admin.
+
+- [ ] **Fase 4: Form Requests, Services e Controllers**
+  - [ ] Criar `FormRequest`s para categorias, produtos, variações, checkout, atualização de pedidos e configurações da loja.
+  - [ ] Criar `CartService` (adicionar, atualizar, remover, validar estoque e aplicar frete grátis `0.00`).
+  - [ ] Criar `OrderService` com `DB::transaction` para criar pedidos, validar/baixar ou restaurar estoque e gerar `order_number` único.
+  - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (PIX/Cartão, registro de transação e webhook idempotente).
+  - [ ] Criar `WhatsAppCheckoutService` para formatar a mensagem com itens, numerações, endereço e gerar o link `https://wa.me/...`.
+  - [ ] Criar controllers enxutos para home (`$categories`, `$featuredProducts`, `$storeSettings`), catálogo com busca (`GET /produtos?q=...`), carrinho, checkout, área do cliente e painel admin.
+
+- [ ] **Fase 5: Views Blade, Design Editorial Mobile-First, Alpine.js e GSAP**
+  - [ ] Instalar `gsap` via npm (`npm install gsap`) e configurar `resources/js/app.js` / `resources/js/animations.js` com `ScrollTrigger` e respeito a `prefers-reduced-motion`.
+  - [ ] Implementar `layouts/app.blade.php` e componentes da Home (`components/sections/*` e `components/product-card.blade.php`) seguindo `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
+  - [ ] Integrar Alpine.js para Menu Mobile Drawer, Modal de Busca Rápida (`GET /produtos?q=...`) e Gaveta do Carrinho (consumindo dados do `CartService`).
+  - [ ] Desenvolver página de catálogo, detalhe do produto com seletor de numeração/variação e tela de checkout com seleção entre **Mercado Pago (PIX / Cartão)** e **Finalizar pelo WhatsApp**.
+  - [ ] Desenvolver área de pedidos do cliente e painel admin (catálogo/variações/estoque, pedidos/status/rastreio, configuração do WhatsApp).
+
+- [ ] **Fase 6: Testes Automatizados (Pest ou PHPUnit) das Regras Centrais**
+  - [ ] Testar busca rápida no catálogo, carrinho, validação de estoque e frete grátis (`0.00`).
+  - [ ] Testar checkout via WhatsApp e geração do link `wa.me` com itens e numerações.
+  - [ ] Testar checkout via Mercado Pago, webhook idempotente e estorno de estoque em cancelamento.
+  - [ ] Testar autorização e bloqueio de rotas administrativas para não-admins.

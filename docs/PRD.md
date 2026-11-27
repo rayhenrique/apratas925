@@ -1,0 +1,60 @@
+# PRD — A. Pratas 925 (`apratas925.com`)
+
+## 1. Resumo do Produto e Problema Resolvido
+A **A. Pratas 925** comercializa joias em prata 925 via WhatsApp e Instagram. O atendimento manual causa atrito na consulta de numerações/variações, risco de vender peças sem estoque, demora no fechamento e ausência de registro centralizado de pedidos.
+
+O MVP entrega um e-commerce próprio em **Laravel + MySQL** com:
+- Home editorial minimalista mobile-first e catálogo organizado por categorias, produtos, busca rápida (`GET /produtos?q=...`) e variações (ex.: numeração de anel, tamanho de corrente ou variação única) com estoque individual.
+- Frete grátis para todo o Brasil (`R$ 0,00`).
+- Checkout via **Mercado Pago** (PIX e Cartão) ou **Finalizar pelo WhatsApp** (registrando o pedido no banco e direcionando o cliente com o resumo do pedido para o WhatsApp da loja).
+- Painel administrativo para gestão de catálogo, estoque, pedidos, código de rastreio e número de WhatsApp da loja.
+
+## 2. Matriz de Permissões (Roles & Permissions)
+
+| Recurso / Ação | Visitante / Cliente Final | Admin |
+| :--- | :---: | :---: |
+| Visualizar home, catálogo, busca rápida, categorias e variações ativas | Sim | Sim |
+| Adicionar/remover itens no carrinho com frete grátis nacional | Sim | Sim |
+| Finalizar pedido via Mercado Pago (PIX / Cartão) | Sim | Sim |
+| Finalizar pedido via WhatsApp (gera pedido + link `wa.me`) | Sim | Sim |
+| Consultar próprios pedidos e status/rastreio | Sim (próprios) | Sim (todos) |
+| Criar, editar, ativar/desativar categorias, produtos e variações | Não | Sim |
+| Ajustar estoque e gerenciar pedidos / atualizar status e rastreio | Não | Sim |
+| Alterar configurações da loja (WhatsApp de atendimento, frete) | Não | Sim |
+
+## 3. Requisitos Funcionais por Módulo
+
+### RF-01: Home Editorial, Catálogo, Busca Rápida e Variações
+- Home mobile-first exibindo categorias ativas (`$categories`) e produtos em destaque (`$featuredProducts`) conforme `LANDING-PAGE-SPEC.md`.
+- Busca rápida no header direcionando para o catálogo filtrado (`GET /produtos?q=...`).
+- Cada produto possui uma ou mais variações (`product_variants`), contendo rótulo/numeração (ex.: `Aro 16`, `45cm`, `Único`), SKU único, preço próprio opcional (usando `base_price` do produto quando nulo) e estoque (`stock_quantity`).
+- Apenas variações ativas com estoque disponível podem ser adicionadas ao carrinho.
+
+### RF-02: Carrinho (Drawer + Back-End) e Frete Grátis Nacional
+- Carrinho gerenciado no servidor pelo `CartService` (sessão/banco) com operações de adicionar, alterar quantidade e remover itens, validando sempre contra o estoque disponível da variação.
+- A gaveta lateral (drawer) usa Alpine.js apenas para estado visual (abrir/fechar), consumindo itens, subtotal e frete validados pelo back-end.
+- Frete calculado no back-end como **Frete Grátis para Todo o Brasil** (`0.00`).
+
+### RF-03: Checkout Duplo (Mercado Pago e WhatsApp)
+- Coleta de dados do cliente e endereço de entrega nacional (CEP, logradouro, número, complemento, bairro, cidade, UF).
+- **Mercado Pago (PIX / Cartão):** cria o pedido e a cobrança/pagamento no Mercado Pago, registra em `payment_transactions` e atualiza o status do pedido via webhook/retorno.
+- **Finalizar pelo WhatsApp:** cria o pedido com código único (ex.: `AP-000001`), monta a mensagem com itens, numerações, endereço, frete grátis e total, e gera o link `https://wa.me/...` para o WhatsApp da loja.
+
+### RF-04: Consulta de Pedidos do Cliente
+- Cliente pode visualizar seus pedidos, itens, canal escolhido (`mercado_pago` ou `whatsapp`), status atual e código de rastreio.
+
+### RF-05: Painel Administrativo
+- CRUD de categorias, produtos, imagens e variações/estoque.
+- Listagem, filtro por status, visualização de detalhes, atualização de status e registro de código de rastreio nos pedidos.
+- Configuração do número de WhatsApp da loja (DDI + DDD + número) e texto de frete grátis.
+
+## 4. Requisitos Não-Funcionais
+- **Integridade Transacional:** Criação de pedidos, movimentações de estoque e alterações de status críticas devem ocorrer dentro de `DB::transaction`.
+- **Segurança:** Proteção CSRF habilitada, queries parametrizadas via Eloquent/Query Builder, validação obrigatória via `FormRequest`, autorização via `Policies` e tratamento idempotente de webhooks do Mercado Pago.
+- **Performance e Manutenibilidade:** Índices em chaves estrangeiras, `slug` e `order_number`; paginação nas listagens; animações leves (GSAP restrito a `opacity`/`transform`); backups periódicos do MySQL e do storage de imagens.
+
+## 5. Regras de Negócio Críticas e Validações
+- **RN-01:** `stock_quantity` nunca pode ser negativo (`>= 0`).
+- **RN-02:** O total do pedido é sempre recalculado no servidor (`subtotal_amount + shipping_amount`, com `shipping_amount = 0.00` no MVP).
+- **RN-03:** Webhooks do Mercado Pago devem ser idempotentes para não duplicar confirmações nem reverter pedidos já pagos/enviados indevidamente.
+- **RN-04:** Pedidos via WhatsApp ficam registrados no banco com status `awaiting_whatsapp` para acompanhamento e confirmação/cancelamento pelo admin.
