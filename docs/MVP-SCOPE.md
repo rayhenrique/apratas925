@@ -3,10 +3,10 @@
 ## 1. Aprovado para Entrega Imediata (MVP)
 - Home editorial minimalista mobile-first com categorias, produtos em destaque, pilares de confiança e bloco concierge WhatsApp.
 - Catálogo de joias em prata 925 com busca rápida (`GET /produtos?q=...`), categorias, produtos e variações/numerações com controle de estoque individual.
-- Carrinho (gerenciado pelo `CartService` com gaveta lateral em Alpine.js) com validação de estoque e **Frete Grátis para todo o Brasil** (`R$ 0,00`).
-- Checkout duplo:
-  - **Mercado Pago** (PIX e Cartão) com registro em `payment_transactions` e atualização via webhook/retorno.
-  - **Finalizar pelo WhatsApp** com registro do pedido no banco e abertura de link `https://wa.me/...` contendo o resumo do pedido, itens e numerações.
+- Carrinho (armazenado na sessão do servidor e gerenciado pelo `CartService` com gaveta lateral em Alpine.js) com validação de estoque e **Frete Grátis para todo o Brasil** (`R$ 0,00`).
+- Checkout:
+  - **Finalizar pelo WhatsApp (ativo inicialmente):** registro do pedido no banco e abertura de link `https://wa.me/...` contendo o resumo do pedido, itens e numerações (usando `store_settings` como fonte de verdade).
+  - **Mercado Pago (PIX e Cartão — postergado para a etapa da VPS):** estrutura de banco (`payment_transactions`) e configuração (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) preservadas, sem exposição na interface enquanto desativado.
 - Consulta de pedidos pelo cliente.
 - Painel admin para gerenciar categorias, produtos, variações/estoque, pedidos/status/rastreio e número de WhatsApp da loja.
 

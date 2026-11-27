@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+use RuntimeException;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Comandos de console que destroem ou revertem dados/schema.
+     *
+     * @var array<int, string>
+     */
+    private const DESTRUCTIVE_COMMANDS = [
+        'migrate:fresh',
+        'migrate:refresh',
+        'migrate:reset',
+        'migrate:rollback',
+        'db:wipe',
+    ];
+
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        if ($this->app->runningInConsole()) {
+            Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+                if (! in_array($event->command, self::DESTRUCTIVE_COMMANDS, true)) {
+                    return;
+                }
+
+                $connection = config('database.default');
+
+                if ($event->input->hasOption('database') && $event->input->getOption('database')) {
+                    $connection = (string) $event->input->getOption('database');
+                }
+
+                $database = (string) config("database.connections.{$connection}.database");
+                $protectedDatabases = config('store.protected_databases', ['apratas925']);
+                $testingDatabase = (string) config('store.testing_database', 'apratas925_testing');
+
+                if (in_array($database, $protectedDatabases, true)) {
+                    throw new RuntimeException(
+                        "Comando destrutivo [{$event->command}] bloqueado no banco protegido [{$database}]."
+                    );
+                }
+
+                if ($this->app->environment('testing') && $database !== $testingDatabase) {
+                    throw new RuntimeException(
+                        "Comando destrutivo [{$event->command}] em ambiente testing é permitido apenas em [{$testingDatabase}], recebido [{$database}]."
+                    );
+                }
+            });
+        }
+    }
+}

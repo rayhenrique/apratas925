@@ -1,0 +1,71 @@
+# ARCHITECTURE-DECISIONS — A. Pratas 925 (`apratas925.com`)
+
+Este documento registra as decisões técnicas aprovadas na Fase 1, suas justificativas, as implementações postergadas para a etapa de implantação em VPS e as pendências arquiteturais em aberto para as próximas fases.
+
+---
+
+## 1. Decisões Técnicas Aprovadas (Fase 1)
+
+### AD-01 — Plataforma PHP 8.4 e Composer Platform Pinning
+- **Decisão:** Adotar **PHP 8.4** (executado localmente com `PHP 8.4.15` do WampServer) como plataforma de referência, configurando `require.php = "^8.4"` e `config.platform.php = "8.4.15"` no `composer.json`.
+- **Justificativa:** O ambiente local possui múltiplas versões de PHP no sistema (`8.5.0` no `PATH` global e `8.4.15` disponível). Fixar `8.4.15` no `composer.json` e invocar explicitamente PHP 8.4 nos comandos evita resolução de dependências incompatíveis com a futura VPS e atende requisitos mínimos do Symfony 8.1+ (`>=8.4.1`). Nenhuma configuração global do Windows/WampServer foi alterada.
+
+### AD-02 — MySQL 8.4.7 com Bancos Isolados e Usuários Dedicados
+- **Decisão:** Provisionar dois bancos separados (`apratas925` e `apratas925_testing`) em MySQL 8.4.7 (`utf8mb4` / `utf8mb4_unicode_ci`), acessados por usuários dedicados (`apratas925_app` e `apratas925_test`) com privilégios restritos apenas ao respectivo banco, mantendo `strict => true` e `engine => InnoDB` na conexão Laravel.
+- **Justificativa:** O MySQL local do WampServer possui `sql_mode` global vazio. A conexão Laravel força `strict => true` por sessão, evitando truncamentos silenciosos. Usuários dedicados e `TestCase::assertSafeTestingDatabase()` + listener em `AppServiceProvider` impedem que testes automatizados ou comandos destrutivos (`migrate:fresh`, `migrate:rollback`, `db:wipe`) atinjam o banco principal `apratas925`.
+
+### AD-03 — Stack SSR Nativa sem SPA
+- **Decisão:** Utilizar Laravel com Blade, Tailwind CSS v4 e Vite (adicionando Alpine.js apenas para estado de UI e GSAP + ScrollTrigger na Fase 5), sem React, Vue, Inertia.js ou Livewire.
+- **Justificativa:** Reduz complexidade de deploy, melhora tempo de carregamento inicial em WebViews mobile (Instagram/WhatsApp) e preserva SSR nativo para SEO.
+
+### AD-04 — Adaptação da Tabela `users`
+- **Decisão:** Adaptar a migration padrão `users` com a migration `adapt_users_table_for_store` (`name(120)`, `email(150)`, `phone(20)` nullable indexado, `role` enum `['customer', 'admin']` default `'customer'` indexado).
+- **Justificativa:** Garante aderência estrita ao `DATABASE-SCHEMA.md` e permite que `AdminUserSeeder` opere desde a Fase 1.
+
+### AD-05 — Centralização em `config/store.php` e Feature Flag Mercado Pago
+- **Decisão:** Centralizar configurações da loja em `config/store.php` (lendo variáveis de `.env`), manter `CHECKOUT_MERCADO_PAGO_ENABLED=false` e `CHECKOUT_WHATSAPP_ENABLED=true`, e reservar `config('services.mercadopago.*')` sem exigir credenciais nesta etapa.
+- **Justificativa:** Permite uso seguro de `php artisan config:cache` em produção e controla a habilitação futura do Mercado Pago sem alterações estruturais no banco.
+
+### AD-06 — Mercado Pago Postergado para a VPS (Estrutura de Banco Preservada)
+- **Decisão:** Manter integralmente no MySQL a tabela `payment_transactions`, o valor `'mercado_pago'` em `orders.checkout_channel` e `'pending_payment'` em `orders.status`. Não instalar SDK do Mercado Pago, não realizar chamadas HTTP externas e não exibir opções/promessas de pagamento online na interface da loja enquanto `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
+- **Justificativa:** Permite lançar e validar primeiro o fluxo enxuto via WhatsApp em ambiente local, mantendo o banco 100% pronto para a integração na VPS sem migrations destrutivas futuras.
+
+### AD-07 — Índices Compostos e Chave Única para Idempotência
+- **Decisão:** Adicionar os índices compostos `categories(is_active, sort_order)`, `products(is_active, is_featured)` e `orders(status, created_at)`, além do índice único composto `payment_transactions(gateway, provider_payment_id)`.
+- **Justificativa:** Otimiza as consultas principais da Home e do painel administrativo e garante idempotência real no nível de banco contra webhooks concorrentes do Mercado Pago (no MySQL 8, múltiplos registros com `provider_payment_id = NULL` permanecem permitidos).
+
+### AD-08 — Carrinho em Sessão Validado no Servidor
+- **Decisão:** Armazenar o carrinho na sessão do servidor (`SESSION_DRIVER=database` em runtime local/VPS, `array` em testes), utilizando a tabela nativa `sessions` e revalidando preços e estoques no MySQL pelo `CartService` (Fase 4).
+- **Justificativa:** Evita criar tabela extra não prevista no `DATABASE-SCHEMA.md` mantendo persistência confiável e validação server-side obrigatória.
+
+### AD-09 — `store_settings` como Fonte de Verdade em Runtime e Segurança dos Seeders
+- **Decisão:** Em runtime, `store_settings` é a fonte de verdade para WhatsApp e texto de frete grátis; variáveis `.env` servem apenas para carga inicial e fallback. Os seeders são estritamente idempotentes e seguros:
+  - `AdminUserSeeder`: nunca roda em `production`, exige senha forte (mínimo 12 caracteres e não previsível), usa `Hash::make()`, nunca redefine senha de admin existente e nunca promove um cliente existente.
+  - `StoreSettingSeeder`: nunca sobrescreve configuração existente e bloqueia números fictícios/placeholder em `production`.
+  - `CatalogDemoSeeder`: executa somente em `local`/`testing` com `STORE_SEED_DEMO_CATALOG=true`, nunca sobrescreve produtos/estoques existentes e inclui variações sem estoque para testes.
+
+---
+
+## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
+
+Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_ENABLED` for ativado, permanecem pendentes:
+- Instalação do SDK oficial ou cliente HTTP dedicado do Mercado Pago (`MercadoPagoService`).
+- Implementação da geração de cobrança PIX e Cartão + persistência em `payment_transactions`.
+- Implementação de `MercadoPagoWebhookController` com validação de assinatura (`MERCADO_PAGO_WEBHOOK_SECRET`), idempotência via `(gateway, provider_payment_id)` e atualização transacional de status/estoque.
+- Exposição condicional das opções de pagamento online e selos de PIX/Cartão nas views Blade apenas quando `config('store.checkout.mercado_pago_enabled') === true`.
+- Testes automatizados de checkout Mercado Pago, webhook idempotente, assinatura inválida e estorno de estoque em cancelamento.
+
+---
+
+## 3. Pendências de Decisão para as Próximas Fases (Não Implementadas na Fase 1)
+
+As definições abaixo devem ser alinhadas antes da implementação das Fases 3 e 4:
+
+1. **Checkout de visitantes sem cadastro obrigatório:** definir se o checkout exigirá conta criada ou permitirá compra como visitante mantendo `orders.user_id` nullable.
+2. **Consulta segura de pedidos por token individual:** definir mecanismo para clientes visitantes consultarem seus pedidos (ex.: token aleatório não-sequencial / URL assinada por pedido + validação complementar), sem expor dados de terceiros via enumeração de `order_number`.
+3. **Reserva imediata de estoque nos pedidos WhatsApp:** definir se o estoque (`product_variants.stock_quantity`) será decrementado imediatamente ao gerar o pedido `awaiting_whatsapp` ou apenas na confirmação manual pelo administrador.
+4. **Expiração configurável da reserva (sugestão inicial: 24 horas):** caso haja reserva imediata, definir prazo configurável de expiração automática para pedidos `awaiting_whatsapp` não confirmados.
+5. **Restauração de estoque em cancelamentos e expirações:** garantir regra transacional e idempotente para devolver estoque apenas uma única vez quando um pedido for cancelado ou expirado.
+6. **Geração segura de `order_number` único:** proibir `MAX(id) + 1` fora de lock; definir padrão seguro (ex.: derivado atomicamente do `id` inserido em `DB::transaction` ou identificador único pré-alocado).
+7. **Proteção contra concorrência de estoque e pedidos duplicados:** definir estratégia de bloqueio pessimista (`lockForUpdate()`) na variação durante checkout e proteção contra submissão dupla (idempotency key / lock por sessão).
+8. **Proteção contra abuso e spam no checkout WhatsApp:** definir rate limiting (`throttle`), validação rigorosa de payload e sanitização da mensagem/URL `wa.me`.

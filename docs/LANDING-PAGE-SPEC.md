@@ -4,7 +4,8 @@
 Esta especificação define o design, a narrativa visual, a experiência **mobile-first** e o roteiro de animações da **Home principal da loja A. Pratas 925 (`apratas925.com`)**.
 
 - **Propósito:** Converter visitantes vindos majoritariamente do Instagram e WhatsApp (mobile) em compradores confiantes, elevando a percepção de valor das joias em Prata 925 mesmo com fotos de catálogo/fundo neutro.
-- **Proposta de Valor Central:** Joias em Prata 925 legítima com estoque real por numeração/variação, **Frete Grátis para Todo o Brasil** e liberdade total de compra (**Mercado Pago via PIX/Cartão** ou **Finalização pelo WhatsApp**).
+- **Proposta de Valor Central:** Joias em Prata 925 legítima com estoque real por numeração/variação, **Frete Grátis para Todo o Brasil** e atendimento ágil (**Finalização pelo WhatsApp** na etapa local; **Mercado Pago via PIX/Cartão** habilitado apenas na etapa da VPS quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
+> **Nota de exibição (Feature Flag):** Enquanto `CHECKOUT_MERCADO_PAGO_ENABLED=false`, a Home, o Manifesto de Qualidade e o Footer não devem exibir opções, ícones ou promessas de pagamento online (Mercado Pago / PIX / Cartão).
 - **Conceito Criativo:** *Galeria editorial viva — o brilho da prata 925 em destaque absoluto sobre superfícies claras, com ritmo cinematográfico leve que guia do encantamento à compra em poucos toques.*
 
 ## 2. Público-Alvo e Contexto de Acesso

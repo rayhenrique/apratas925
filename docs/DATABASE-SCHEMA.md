@@ -14,6 +14,8 @@ orders (1) ────< (N) payment_transactions
 
 ## 2. Definição Detalhada das Tabelas (MySQL 8.0+ / Laravel)
 
+> **Ambiente e isolamento:** Plataforma de referência **PHP 8.4** com MySQL 8.0+ (`apratas925` como banco principal e `apratas925_testing` exclusivo para testes automatizados, ambos em `utf8mb4_unicode_ci` com `strict => true`).
+
 ### `users`
 - `id`: `bigIncrements` (PK)
 - `name`: `string` (120, not null)
@@ -33,6 +35,7 @@ orders (1) ────< (N) payment_transactions
 - `is_active`: `boolean` (default `true`, index)
 - `sort_order`: `unsignedInteger` (default `0`)
 - `created_at`, `updated_at`, `deleted_at`: `timestamps` + `softDeletes`
+- Índices adicionais: `index(['is_active', 'sort_order'])`
 
 ### `products`
 - `id`: `bigIncrements` (PK)
@@ -46,7 +49,7 @@ orders (1) ────< (N) payment_transactions
 - `is_active`: `boolean` (default `true`, index)
 - `is_featured`: `boolean` (default `false`, index)
 - `created_at`, `updated_at`, `deleted_at`: `timestamps` + `softDeletes`
-- Índices: `index(['category_id', 'is_active'])`
+- Índices: `index(['category_id', 'is_active'])`, `index(['is_active', 'is_featured'])`
 
 ### `product_images`
 - `id`: `bigIncrements` (PK)
@@ -93,6 +96,7 @@ orders (1) ────< (N) payment_transactions
 - `paid_at`: `timestamp` (nullable)
 - `notes`: `text` (nullable)
 - `created_at`, `updated_at`: `timestamps`
+- Índices adicionais: `index(['status', 'created_at'])`
 
 ### `order_items`
 - `id`: `bigIncrements` (PK)
@@ -118,9 +122,11 @@ orders (1) ────< (N) payment_transactions
 - `payload`: `json` (nullable)
 - `processed_at`: `timestamp` (nullable)
 - `created_at`, `updated_at`: `timestamps`
+- Índices adicionais: `unique(['gateway', 'provider_payment_id'])` (garante idempotência de webhooks na etapa VPS)
 
 ### `store_settings`
 - `id`: `bigIncrements` (PK)
 - `whatsapp_number`: `string` (20, not null)
 - `free_shipping_label`: `string` (100, default `'Frete Grátis para Todo o Brasil'`)
 - `created_at`, `updated_at`: `timestamps`
+- Fonte de verdade em runtime para atendimento WhatsApp e mensagem de frete grátis.

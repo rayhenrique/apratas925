@@ -1,9 +1,10 @@
 # Cursor / AI IDE Rules — A. Pratas 925 (Laravel + MySQL)
 
 ## Stack e Padrões
-- Utilize **PHP 8.2+**, **Laravel (última versão estável)** e **MySQL 8.0+**.
+- Utilize **PHP 8.4** (mínimo 8.2+ compatível), **Laravel (última versão estável)** e **MySQL 8.0+**.
 - Siga o padrão **PSR-12** e convenções do Laravel (`snake_case` em tabelas no plural e colunas, `PascalCase` em Models/Services/Policies/Requests, `camelCase` em métodos e variáveis).
 - Interface com **Blade + Tailwind CSS + Alpine.js + GSAP (ScrollTrigger)**, seguindo o design editorial minimalista mobile-first definido em `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
+- Consulte `docs/ARCHITECTURE-DECISIONS.md` para decisões arquiteturais vigentes, feature flags (`CHECKOUT_MERCADO_PAGO_ENABLED=false` no ambiente local até a etapa da VPS) e `store_settings` como fonte de verdade em runtime.
 
 ## Regras Arquiteturais Obrigatórias
 - **Nunca coloque lógica de negócios pesada nem queries Eloquent dentro de rotas ou views Blade.**

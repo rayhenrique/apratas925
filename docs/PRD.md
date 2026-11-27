@@ -6,8 +6,8 @@ A **A. Pratas 925** comercializa joias em prata 925 via WhatsApp e Instagram. O 
 O MVP entrega um e-commerce próprio em **Laravel + MySQL** com:
 - Home editorial minimalista mobile-first e catálogo organizado por categorias, produtos, busca rápida (`GET /produtos?q=...`) e variações (ex.: numeração de anel, tamanho de corrente ou variação única) com estoque individual.
 - Frete grátis para todo o Brasil (`R$ 0,00`).
-- Checkout via **Mercado Pago** (PIX e Cartão) ou **Finalizar pelo WhatsApp** (registrando o pedido no banco e direcionando o cliente com o resumo do pedido para o WhatsApp da loja).
-- Painel administrativo para gestão de catálogo, estoque, pedidos, código de rastreio e número de WhatsApp da loja.
+- Checkout inicialmente via **Finalizar pelo WhatsApp** (registrando o pedido no banco e direcionando o cliente com o resumo do pedido para o WhatsApp da loja), com a integração do **Mercado Pago** (PIX e Cartão) postergada para a etapa da VPS — preservando desde já toda a estrutura de banco e controlada por feature flag (`CHECKOUT_MERCADO_PAGO_ENABLED=false`). Enquanto o Mercado Pago estiver desativado, a interface não deve exibir opções nem promessas de pagamento online.
+- Painel administrativo para gestão de catálogo, estoque, pedidos, código de rastreio e número de WhatsApp da loja (`store_settings` como fonte de verdade em runtime).
 
 ## 2. Matriz de Permissões (Roles & Permissions)
 
@@ -31,14 +31,14 @@ O MVP entrega um e-commerce próprio em **Laravel + MySQL** com:
 - Apenas variações ativas com estoque disponível podem ser adicionadas ao carrinho.
 
 ### RF-02: Carrinho (Drawer + Back-End) e Frete Grátis Nacional
-- Carrinho gerenciado no servidor pelo `CartService` (sessão/banco) com operações de adicionar, alterar quantidade e remover itens, validando sempre contra o estoque disponível da variação.
+- Carrinho armazenado na **sessão** do servidor (`SESSION_DRIVER=database` em runtime) e gerenciado pelo `CartService` com operações de adicionar, alterar quantidade e remover itens, validando sempre contra o estoque disponível da variação no MySQL.
 - A gaveta lateral (drawer) usa Alpine.js apenas para estado visual (abrir/fechar), consumindo itens, subtotal e frete validados pelo back-end.
 - Frete calculado no back-end como **Frete Grátis para Todo o Brasil** (`0.00`).
 
-### RF-03: Checkout Duplo (Mercado Pago e WhatsApp)
+### RF-03: Checkout (WhatsApp no MVP Local; Mercado Pago na VPS)
 - Coleta de dados do cliente e endereço de entrega nacional (CEP, logradouro, número, complemento, bairro, cidade, UF).
-- **Mercado Pago (PIX / Cartão):** cria o pedido e a cobrança/pagamento no Mercado Pago, registra em `payment_transactions` e atualiza o status do pedido via webhook/retorno.
-- **Finalizar pelo WhatsApp:** cria o pedido com código único (ex.: `AP-000001`), monta a mensagem com itens, numerações, endereço, frete grátis e total, e gera o link `https://wa.me/...` para o WhatsApp da loja.
+- **Finalizar pelo WhatsApp (ativo no MVP local):** cria o pedido com código único (ex.: `AP-000001`), monta a mensagem com itens, numerações, endereço, frete grátis e total, e gera o link `https://wa.me/...` utilizando o número salvo em `store_settings`.
+- **Mercado Pago (PIX / Cartão — etapa VPS, `CHECKOUT_MERCADO_PAGO_ENABLED=false` localmente):** cria o pedido e a cobrança/pagamento no Mercado Pago, registra em `payment_transactions` e atualiza o status do pedido via webhook/retorno.
 
 ### RF-04: Consulta de Pedidos do Cliente
 - Cliente pode visualizar seus pedidos, itens, canal escolhido (`mercado_pago` ou `whatsapp`), status atual e código de rastreio.
