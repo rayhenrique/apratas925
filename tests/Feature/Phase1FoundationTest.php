@@ -85,7 +85,7 @@ class Phase1FoundationTest extends TestCase
 
     public function test_foreign_keys_and_approved_indexes_exist(): void
     {
-        $fks = collect(DB::select("
+        $fks = collect(DB::select('
             SELECT kcu.TABLE_NAME, kcu.COLUMN_NAME, kcu.REFERENCED_TABLE_NAME, rc.DELETE_RULE
             FROM information_schema.KEY_COLUMN_USAGE kcu
             JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
@@ -93,7 +93,7 @@ class Phase1FoundationTest extends TestCase
              AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
             WHERE kcu.CONSTRAINT_SCHEMA = DATABASE()
               AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
-        "));
+        '));
 
         $this->assertSame(
             'RESTRICT',
@@ -124,12 +124,12 @@ class Phase1FoundationTest extends TestCase
             $fks->first(fn ($r) => $r->TABLE_NAME === 'payment_transactions' && $r->COLUMN_NAME === 'order_id')?->DELETE_RULE
         );
 
-        $indexes = collect(DB::select("
+        $indexes = collect(DB::select('
             SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols
             FROM information_schema.STATISTICS
             WHERE TABLE_SCHEMA = DATABASE()
             GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE
-        "));
+        '));
 
         $this->assertNotNull($indexes->first(fn ($i) => $i->TABLE_NAME === 'categories' && $i->cols === 'is_active,sort_order'));
         $this->assertNotNull($indexes->first(fn ($i) => $i->TABLE_NAME === 'products' && $i->cols === 'category_id,is_active'));

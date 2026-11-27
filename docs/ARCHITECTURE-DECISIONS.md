@@ -44,6 +44,15 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - `StoreSettingSeeder`: nunca sobrescreve configuração existente e bloqueia números fictícios/placeholder em `production`.
   - `CatalogDemoSeeder`: executa somente em `local`/`testing` com `STORE_SEED_DEMO_CATALOG=true`, nunca sobrescreve produtos/estoques existentes e inclui variações sem estoque para testes.
 
+### AD-10 — Models, Backed Enums, Disponibilidade Comercial e Preservação de Histórico (Fase 2)
+- **Decisão:**
+  - Utilizar PHP 8.4 string-backed enums (`UserRole`, `CheckoutChannel`, `OrderStatus`) com cast nativo nos Models `User` e `Order`.
+  - Manter `User::$role` estritamente fora de `$fillable` e com valor padrão `'customer'`, impedindo escalação de privilégio via mass assignment.
+  - Aplicar `SoftDeletes` exclusivamente em `Category`, `Product` e `ProductVariant`.
+  - Calcular `ProductVariant::effective_price` com checagem estrita `price_override !== null` (preservando precisão `decimal:2` e valor `'0.00'`) sem conversão para float.
+  - Exigir que a disponibilidade comercial (`availableForSale` / `isAvailableForSale`) valide variação ativa com estoque suficiente, produto ativo não excluído e categoria ativa não excluída, aproveitando relações já carregadas (`relationLoaded()`) para evitar consultas N+1.
+  - Configurar `OrderItem::productVariant()` com `withTrashed()` para manter acesso ao histórico de pedidos mesmo após soft delete da variação.
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)

@@ -58,6 +58,7 @@ class CatalogDemoSeeder extends Seeder
 
             if ($existing !== null) {
                 $categoryIds[$category['slug']] = $existing->id;
+
                 continue;
             }
 

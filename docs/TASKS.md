@@ -5,10 +5,10 @@
   - [x] Adaptar `users` (`name(120)`, `email(150)`, `phone`, `role`) e criar migrations de `categories`, `products`, `product_images`, `product_variants`, `orders`, `order_items`, `payment_transactions` (incluindo índice único `(gateway, provider_payment_id)`) e `store_settings` com chaves estrangeiras e índices compostos aprovados.
   - [x] Criar seeders iniciais seguros e idempotentes (`AdminUserSeeder`, `StoreSettingSeeder` e `CatalogDemoSeeder` restrito a `local`/`testing`).
 
-- [ ] **Fase 2: Models, Relacionamentos, Casts e Factories**
-  - [ ] Implementar Models `Category`, `Product`, `ProductImage`, `ProductVariant`, `Order`, `OrderItem`, `PaymentTransaction` e `StoreSetting` com `$fillable`, casts (`decimal:2`, `boolean`, `array`, `datetime`, enums) e `SoftDeletes` onde aplicável.
-  - [ ] Criar helper/accessor para preço efetivo da variação (`price_override ?? product->base_price`) e checagem de estoque.
-  - [ ] Criar factories para testes automatizados.
+- [x] **Fase 2: Models, Relacionamentos, Casts e Factories**
+  - [x] Implementar Models `Category`, `Product`, `ProductImage`, `ProductVariant`, `Order`, `OrderItem`, `PaymentTransaction` e `StoreSetting`, e atualizar `User` (`orders()`, proteção de `role`), com `$fillable`, casts (`decimal:2`, `boolean`, `array`, `datetime`, backed enums) e `SoftDeletes` exclusivamente em `Category`, `Product` e `ProductVariant`.
+  - [x] Criar helper/accessor para preço efetivo da variação (`price_override ?? product->base_price`), scopes reutilizáveis e checagem de disponibilidade comercial e de estoque.
+  - [x] Criar factories determinísticas para testes automatizados.
 
 - [ ] **Fase 3: Autenticação, Middlewares e Policies de Autorização**
   - [ ] Configurar autenticação e checagem de perfil (`admin` vs `customer`).
