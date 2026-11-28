@@ -76,6 +76,9 @@ orders (1) ────< (N) payment_transactions
 - `id`: `bigIncrements` (PK)
 - `order_number`: `string` (30, unique, not null)
 - `user_id`: `foreignId` -> `users.id` (nullable, `nullOnDelete`)
+- `idempotency_scope_key`: `string` (190, nullable) — escopo do comprador (`user:{id}` ou hash de sessão/contexto)
+- `idempotency_key`: `string` (120, unique, nullable) — chave de idempotência de submissão
+- `idempotency_payload_hash`: `string` (64, nullable) — SHA-256 do payload normalizado
 - `customer_name`: `string` (150, not null)
 - `customer_email`: `string` (150, not null)
 - `customer_phone`: `string` (20, not null)
@@ -92,11 +95,16 @@ orders (1) ────< (N) payment_transactions
 - `shipping_amount`: `decimal(10, 2)` (default `0.00`, not null)
 - `total_amount`: `decimal(10, 2)` (not null)
 - `tracking_code`: `string` (80, nullable)
+- `stock_reserved_at`: `timestamp` (nullable)
+- `reserved_until`: `timestamp` (nullable)
+- `stock_restored_at`: `timestamp` (nullable)
 - `whatsapp_sent_at`: `timestamp` (nullable)
 - `paid_at`: `timestamp` (nullable)
+- `cancelled_at`: `timestamp` (nullable)
+- `cancellation_reason`: `string` (255, nullable)
 - `notes`: `text` (nullable)
 - `created_at`, `updated_at`: `timestamps`
-- Índices adicionais: `index(['status', 'created_at'])`
+- Índices adicionais: `index(['status', 'created_at'])`, `index(['status', 'reserved_until'])`
 
 ### `order_items`
 - `id`: `bigIncrements` (PK)

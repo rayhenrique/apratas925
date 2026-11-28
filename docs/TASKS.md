@@ -20,8 +20,10 @@
     - [x] Endurecer `resolveSafeRedirect()` em `AuthenticatedSessionController` (mesma origem HTTP/HTTPS, porta/esquema, bloqueio de barras invertidas, userinfo e destinos admin para não-admins).
     - [x] Criar `ProductCatalogRequest`, `HomeController` (`$categories`, `$featuredProducts`, `$storeSettings`, `$cartSummary`) e `ProductController` (`GET /produtos?q=...` paginado, filtros, ordenação determinística, detalhe por `slug`, exibição de ativos esgotados e prevenção de N+1).
     - [x] Criar `CartService` em sessão (centavos inteiros, frete `0.00`, validação nos 3 níveis e estoque acumulado, preservação de `price_override = 0.00`, avisos explícitos sem remoção silenciosa e lock contra concorrência), `CartController`, `AddCartItemRequest`, `UpdateCartItemRequest`, rate limiter `cart-mutations` e views mínimas.
-  - [ ] **Fase 4B — Pedidos, Reserva/Estorno e Estoque**
-    - [ ] Definir e implementar `OrderService` com `DB::transaction`, `lockForUpdate()`, geração segura de `order_number`, reserva/baixa e restauração transacional/idempotente de estoque.
+  - [x] **Fase 4B — Pedidos, Reserva/Estorno e Estoque**
+    - [x] Aplicar Session Blocking nativo (`->block()`) nas mutações do carrinho complementado por lock reentrante no `CartService`.
+    - [x] Criar migration incremental em `orders` (`idempotency_*`, `stock_reserved_at`, `reserved_until`, `stock_restored_at`, `cancelled_at`, `cancellation_reason`), comando `orders:expire-reservations` agendado a cada minuto e bloqueio de `forceDelete` com reservas pendentes.
+    - [x] Implementar `OrderService` com `DB::transaction`, locks determinísticos (`FOR UPDATE` em variações e `FOR SHARE` em produtos/categorias), `order_number` único sem `MAX(id)+1`, idempotência vinculada ao comprador, reserva imediata (`ORDER_RESERVATION_HOURS=24`) e restauração única em cancelamentos/expirações, validado com concorrência real multiprocesso.
   - [ ] **Fase 4C — Checkout WhatsApp e Consulta por Token**
     - [ ] Criar `CheckoutRequest`, `WhatsAppCheckoutService` (link `https://wa.me/...` usando `store_settings`), proteção anti-spam/duplicidade e consulta segura de pedido visitante por token individual.
     - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (etapa VPS: PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).

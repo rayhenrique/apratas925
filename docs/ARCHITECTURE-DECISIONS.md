@@ -66,6 +66,16 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - Exibir produtos ativos em categorias ativas mesmo quando esgotados no catálogo/detalhe, sinalizando indisponibilidade sem ocultar o item nem permitir compra sem estoque.
   - Implementar `CartService` sobre sessão do servidor usando exclusivamente aritmética em centavos inteiros (zero `float`), preservando `price_override = '0.00'`, frete fixo `0.00`, feedback explícito para alterações de preço/estoque/disponibilidade sem remoções silenciosas e exclusão mútua por sessão via `Cache::lock` (sem reservar nem baixar estoque no banco na Fase 4A).
 
+### AD-13 — Session Blocking Nativo, `OrderService`, Reserva Configurável e Concorrência Real (Fase 4B)
+- **Decisão:**
+  - Aplicar **Session Blocking nativo** do Laravel (`->block(10, 10)`) nas rotas mutáveis do carrinho (e futuro checkout), complementado por lock reentrante em `CartService`, serializando o ciclo completo desde `StartSession` até a persistência na tabela `sessions`.
+  - Adotar checkout visitante permitido, `stock_quantity` como estoque disponível para venda e **reserva imediata** na criação de pedidos WhatsApp (`status = awaiting_whatsapp`, `reserved_until = now() + ORDER_RESERVATION_HOURS`, padrão `24h`).
+  - Adquirir locks em ordem determinística dentro de `DB::transaction`: `FOR UPDATE` em `product_variants` (`id ASC`) como primeira leitura da transação, seguido de `FOR SHARE` em `products` (`id ASC`) e `categories` (`id ASC`), protegendo contra edições administrativas concorrentes sem serializar compradores de variações distintas nem causar ciclos de gap lock.
+  - Gerar `order_number` no formato não sequencial `AP-YYYYMMDD-XXXXXX` com entropia criptográfica (`random_int`), sem `MAX(id)+1`.
+  - Persistir `idempotency_key` (`UNIQUE`), `idempotency_scope_key` (vinculado ao usuário ou sessão/contexto visitante) e `idempotency_payload_hash` (SHA-256), retornando o pedido original em repetições válidas e rejeitando payloads divergentes ou tentativas de terceiros sem expor o pedido.
+  - Confirmar pagamento sem nova baixa; cancelar ou expirar pedidos pendentes restaura o estoque exatamente uma vez (`stock_restored_at`), inclusive para variações `SoftDeletes`, bloqueando `forceDelete` em produtos/variações com reservas ativas e impedindo reabertura de pedidos `cancelled` ou cancelamento automático de `paid`/`shipped`/`delivered`.
+  - Executar expiração em lotes a cada minuto via `orders:expire-reservations` com `withoutOverlapping` e `Cache::lock`.
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
@@ -79,15 +89,9 @@ Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_E
 
 ---
 
-## 3. Pendências de Decisão para as Próximas Fases (Não Implementadas na Fase 1)
+## 3. Pendências de Decisão para as Próximas Fases
 
-As definições abaixo devem ser alinhadas antes da implementação das Fases 3 e 4:
+Permanecem pendentes para a **Fase 4C**:
 
-1. **Checkout de visitantes sem cadastro obrigatório:** definir se o checkout exigirá conta criada ou permitirá compra como visitante mantendo `orders.user_id` nullable.
-2. **Consulta segura de pedidos por token individual:** definir mecanismo para clientes visitantes consultarem seus pedidos (ex.: token aleatório não-sequencial / URL assinada por pedido + validação complementar), sem expor dados de terceiros via enumeração de `order_number`.
-3. **Reserva imediata de estoque nos pedidos WhatsApp:** definir se o estoque (`product_variants.stock_quantity`) será decrementado imediatamente ao gerar o pedido `awaiting_whatsapp` ou apenas na confirmação manual pelo administrador.
-4. **Expiração configurável da reserva (sugestão inicial: 24 horas):** caso haja reserva imediata, definir prazo configurável de expiração automática para pedidos `awaiting_whatsapp` não confirmados.
-5. **Restauração de estoque em cancelamentos e expirações:** garantir regra transacional e idempotente para devolver estoque apenas uma única vez quando um pedido for cancelado ou expirado.
-6. **Geração segura de `order_number` único:** proibir `MAX(id) + 1` fora de lock; definir padrão seguro (ex.: derivado atomicamente do `id` inserido em `DB::transaction` ou identificador único pré-alocado).
-7. **Proteção contra concorrência de estoque e pedidos duplicados:** definir estratégia de bloqueio pessimista (`lockForUpdate()`) na variação durante checkout e proteção contra submissão dupla (idempotency key / lock por sessão).
-8. **Proteção contra abuso e spam no checkout WhatsApp:** definir rate limiting (`throttle`), validação rigorosa de payload e sanitização da mensagem/URL `wa.me`.
+1. **Consulta segura de pedidos visitantes por token individual:** mecanismo criptográfico não enumerável para consulta de pedidos com `user_id = null` sem expor dados de terceiros.
+2. **Proteção contra abuso e spam no checkout WhatsApp:** rate limiting dedicado, validação de `CheckoutRequest` e sanitização estrita da mensagem/URL `https://wa.me/...` no `WhatsAppCheckoutService`.

@@ -14,6 +14,11 @@ class CartService
 {
     private const SESSION_KEY = 'cart.items';
 
+    /**
+     * @var array<string, bool>
+     */
+    private array $heldSessionLocks = [];
+
     public function __construct(
         private readonly SessionManager $sessionManager,
     ) {}
@@ -174,6 +179,74 @@ class CartService
     public function summary(): array
     {
         return $this->buildSummary($this->readRawSessionItems());
+    }
+
+    /**
+     * Retorna os itens brutos da sessão com o preço observado na adição,
+     * para revalidação transacional no OrderService / Checkout.
+     *
+     * @return array<int, array{variant_id: int, quantity: int, expected_unit_price_cents: int|null}>
+     */
+    public function checkoutItemsPayload(): array
+    {
+        $items = [];
+
+        foreach ($this->readRawSessionItems() as $variantId => $entry) {
+            $items[] = [
+                'variant_id' => $variantId,
+                'quantity' => $entry['quantity'],
+                'expected_unit_price_cents' => $entry['added_unit_price_cents'],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Confirma explicitamente os preços atuais do catálogo para os itens do carrinho.
+     *
+     * @return array<string, mixed>
+     */
+    public function acknowledgeCurrentPrices(): array
+    {
+        return $this->withSessionLock(function (): array {
+            $rawItems = $this->readRawSessionItems();
+
+            if ($rawItems === []) {
+                return $this->buildSummary([]);
+            }
+
+            $variants = ProductVariant::query()
+                ->with(['product'])
+                ->whereIn('id', array_keys($rawItems))
+                ->get()
+                ->keyBy('id');
+
+            foreach ($rawItems as $variantId => &$entry) {
+                $variant = $variants->get($variantId);
+                if ($variant instanceof ProductVariant && $variant->effective_price !== null) {
+                    $entry['added_unit_price_cents'] = self::decimalToCents($variant->effective_price);
+                }
+            }
+            unset($entry);
+
+            $this->writeRawSessionItems($rawItems);
+
+            return $this->buildSummary($rawItems);
+        });
+    }
+
+    /**
+     * Executa uma operação protegida pelo lock de sessão do carrinho (integração com checkout).
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function runWithinCartLock(callable $callback): mixed
+    {
+        return $this->withSessionLock($callback);
     }
 
     public static function decimalToCents(string $amount): int
@@ -432,9 +505,22 @@ class CartService
     private function withSessionLock(callable $callback): mixed
     {
         $sessionId = $this->sessionManager->driver()->getId() ?: 'default';
+        $lockKey = "cart:session:{$sessionId}";
+
+        if (isset($this->heldSessionLocks[$lockKey])) {
+            return $callback();
+        }
 
         try {
-            return Cache::lock("cart:session:{$sessionId}", 5)->block(3, $callback);
+            return Cache::lock($lockKey, 5)->block(3, function () use ($lockKey, $callback): mixed {
+                $this->heldSessionLocks[$lockKey] = true;
+
+                try {
+                    return $callback();
+                } finally {
+                    unset($this->heldSessionLocks[$lockKey]);
+                }
+            });
         } catch (LockTimeoutException) {
             throw ValidationException::withMessages([
                 'cart' => 'Não foi possível processar a atualização do carrinho. Tente novamente.',

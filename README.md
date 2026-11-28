@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
 
-> **Estado atual do projeto:** Fases 1, 2, 3 e **4A** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa via sessão/Blade, `OrderPolicy`, catálogo/busca paginada e `CartService` em sessão). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3, 4A e **4B** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa via sessão/Blade, `OrderPolicy`, catálogo/busca paginada, `CartService` com Session Blocking nativo e `OrderService` transacional com reserva e expiração automática de estoque). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 
@@ -102,6 +102,30 @@ Acesse no navegador: `http://127.0.0.1:8000`
 - **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)
 - **Administrativas (`auth` + `admin`):** `/admin` (`EnsureUserIsAdmin`)
 - **Recuperação de senha local:** os links de redefinição são registrados em `storage/logs/laravel.log` (`MAIL_MAILER=log`); envio via SMTP real será configurado na etapa de VPS.
+
+---
+
+## Expiração Automática de Reservas de Pedidos (Fase 4B)
+
+Pedidos criados via WhatsApp reservam estoque imediatamente pelo prazo definido em `ORDER_RESERVATION_HOURS` (padrão `24` horas). Reservas vencidas sem confirmação são canceladas em lotes pelo comando `orders:expire-reservations`, restaurando o estoque exatamente uma vez.
+
+### Execução manual ou contínua em ambiente local
+
+```powershell
+# Executar expiração sob demanda
+php artisan orders:expire-reservations
+
+# Manter o agendador rodando localmente a cada minuto
+php artisan schedule:work
+```
+
+### Cron futuro na VPS (Linux)
+
+Adicione no `crontab` do usuário da aplicação na VPS:
+
+```cron
+* * * * * cd /var/www/apratas925 && php artisan schedule:run >> /dev/null 2>&1
+```
 
 ---
 

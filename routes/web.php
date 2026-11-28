@@ -19,17 +19,21 @@ Route::get('/produtos/{slug}', [ProductController::class, 'show'])->name('produc
 Route::get('/carrinho', [CartController::class, 'index'])->name('cart.index');
 Route::post('/carrinho/itens', [CartController::class, 'store'])
     ->middleware('throttle:cart-mutations')
+    ->block(lockSeconds: 10, waitSeconds: 10)
     ->name('cart.items.store');
 Route::patch('/carrinho/itens/{variantId}', [CartController::class, 'update'])
     ->whereNumber('variantId')
     ->middleware('throttle:cart-mutations')
+    ->block(lockSeconds: 10, waitSeconds: 10)
     ->name('cart.items.update');
 Route::delete('/carrinho/itens/{variantId}', [CartController::class, 'destroy'])
     ->whereNumber('variantId')
     ->middleware('throttle:cart-mutations')
+    ->block(lockSeconds: 10, waitSeconds: 10)
     ->name('cart.items.destroy');
 Route::delete('/carrinho', [CartController::class, 'clear'])
     ->middleware('throttle:cart-mutations')
+    ->block(lockSeconds: 10, waitSeconds: 10)
     ->name('cart.clear');
 
 Route::middleware('guest')->group(function (): void {

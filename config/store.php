@@ -24,6 +24,10 @@ return [
         'mercado_pago_enabled' => (bool) env('CHECKOUT_MERCADO_PAGO_ENABLED', false),
     ],
 
+    'orders' => [
+        'reservation_hours' => max(1, (int) env('ORDER_RESERVATION_HOURS', 24)),
+    ],
+
     'testing_database' => 'apratas925_testing',
 
     'protected_databases' => [

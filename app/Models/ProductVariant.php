@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatus;
+use App\Exceptions\Orders\OrderDomainException;
 use Database\Factories\ProductVariantFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -40,6 +42,31 @@ class ProductVariant extends Model
             'is_active' => 'boolean',
             'deleted_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (ProductVariant $variant): void {
+            $hasPendingReservation = OrderItem::query()
+                ->where('product_variant_id', $variant->id)
+                ->whereHas('order', function (Builder $orderQuery): void {
+                    $orderQuery
+                        ->whereIn('status', [
+                            OrderStatus::AwaitingWhatsApp->value,
+                            OrderStatus::PendingPayment->value,
+                        ])
+                        ->whereNotNull('stock_reserved_at')
+                        ->whereNull('stock_restored_at');
+                })
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasPendingReservation) {
+                throw new OrderDomainException(
+                    'Não é permitido excluir permanentemente uma variação com reservas de pedido pendentes.'
+                );
+            }
+        });
     }
 
     /**

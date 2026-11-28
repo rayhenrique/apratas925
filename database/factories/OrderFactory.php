@@ -41,10 +41,25 @@ class OrderFactory extends Factory
             'shipping_amount' => '0.00',
             'total_amount' => '149.90',
             'tracking_code' => null,
+            'stock_reserved_at' => null,
+            'reserved_until' => null,
+            'stock_restored_at' => null,
             'whatsapp_sent_at' => now(),
             'paid_at' => null,
+            'cancelled_at' => null,
+            'cancellation_reason' => null,
             'notes' => null,
         ];
+    }
+
+    public function withActiveReservation(int $hours = 24): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'status' => OrderStatus::AwaitingWhatsApp,
+            'stock_reserved_at' => now(),
+            'reserved_until' => now()->addHours($hours),
+            'stock_restored_at' => null,
+        ]);
     }
 
     public function guest(): static
@@ -76,6 +91,7 @@ class OrderFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'status' => OrderStatus::Paid,
+            'reserved_until' => null,
             'paid_at' => now(),
         ]);
     }
@@ -84,6 +100,7 @@ class OrderFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'status' => OrderStatus::Shipped,
+            'reserved_until' => null,
             'paid_at' => now()->subDay(),
             'tracking_code' => 'BR92500012345',
         ]);
@@ -93,15 +110,30 @@ class OrderFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'status' => OrderStatus::Delivered,
+            'reserved_until' => null,
             'paid_at' => now()->subDays(4),
             'tracking_code' => 'BR92500012345',
         ]);
     }
 
-    public function cancelled(): static
+    public function cancelled(string $reason = 'Pedido cancelado.'): static
     {
         return $this->state(fn (array $attributes): array => [
             'status' => OrderStatus::Cancelled,
+            'reserved_until' => null,
+            'stock_restored_at' => now(),
+            'cancelled_at' => now(),
+            'cancellation_reason' => $reason,
+        ]);
+    }
+
+    public function expiredReservation(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'status' => OrderStatus::AwaitingWhatsApp,
+            'stock_reserved_at' => now()->subHours(26),
+            'reserved_until' => now()->subHours(2),
+            'stock_restored_at' => null,
         ]);
     }
 }
