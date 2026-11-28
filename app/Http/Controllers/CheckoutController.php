@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\Orders\OrderDomainException;
 use App\Exceptions\Orders\OrderIdempotencyConflictException;
+use App\Exceptions\Orders\WhatsAppCheckoutException;
 use App\Http\Requests\Checkout\CheckoutRequest;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\CartService;
 use App\Services\OrderService;
+use App\Services\WhatsAppCheckoutService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,8 +19,30 @@ class CheckoutController extends Controller
 {
     private const ATTEMPTS_SESSION_KEY = 'checkout.attempts';
 
-    public function create(Request $request, CartService $cartService): View|RedirectResponse
-    {
+    private const MAX_STORED_ATTEMPTS = 15;
+
+    private const REPLAY_RETENTION_SECONDS = 86_400;
+
+    public function create(
+        Request $request,
+        CartService $cartService,
+        OrderService $orderService,
+        WhatsAppCheckoutService $whatsAppCheckoutService,
+    ): View|RedirectResponse {
+        if (! (bool) config('store.checkout.whatsapp_enabled', true)) {
+            return redirect()
+                ->route('cart.index')
+                ->withErrors(['cart' => 'A finalização de pedidos pelo WhatsApp está temporariamente indisponível.']);
+        }
+
+        try {
+            $whatsAppCheckoutService->resolveValidatedDestinationNumber();
+        } catch (WhatsAppCheckoutException $exception) {
+            return redirect()
+                ->route('cart.index')
+                ->withErrors(['cart' => $exception->getMessage()]);
+        }
+
         $summary = $cartService->summary();
 
         if ($summary['items'] === []) {
@@ -33,6 +57,12 @@ class CheckoutController extends Controller
                 ->withErrors(['cart' => 'Ajuste os itens indisponíveis ou sem estoque antes de prosseguir para o checkout.']);
         }
 
+        // Garante que o token de escopo do comprador visitante já esteja persistido na sessão antes do POST /checkout
+        if ($request->user() === null) {
+            $orderService->ensureBuyerScopeInitialized();
+        }
+
+        $nowTimestamp = now()->getTimestamp();
         $priceSnapshotHash = $cartService->computePriceSnapshotHash($summary);
         $checkoutKey = bin2hex(random_bytes(32));
 
@@ -45,16 +75,20 @@ class CheckoutController extends Controller
             ];
         }
 
-        $attempts = (array) $request->session()->get(self::ATTEMPTS_SESSION_KEY, []);
+        $attempts = $this->pruneAncientAttempts(
+            (array) $request->session()->get(self::ATTEMPTS_SESSION_KEY, []),
+            $nowTimestamp,
+        );
+
         $attempts[$checkoutKey] = [
             'items' => $attemptItems,
             'price_snapshot_hash' => $priceSnapshotHash,
             'user_id' => $request->user()?->id,
-            'created_at' => time(),
+            'created_at' => $nowTimestamp,
         ];
 
-        if (count($attempts) > 10) {
-            $attempts = array_slice($attempts, -10, null, true);
+        if (count($attempts) > self::MAX_STORED_ATTEMPTS) {
+            $attempts = array_slice($attempts, -self::MAX_STORED_ATTEMPTS, null, true);
         }
 
         $request->session()->put(self::ATTEMPTS_SESSION_KEY, $attempts);
@@ -92,7 +126,7 @@ class CheckoutController extends Controller
                 ->withErrors(['checkout' => 'Sessão de checkout inválida ou expirada. Revise o resumo e tente novamente.']);
         }
 
-        // Nunca aceita user_id, buyer_context, status, itens ou preços vindos do cliente
+        // Nunca aceita user_id, buyer_context, status, checkout_channel, itens ou preços vindos do cliente
         $orderPayload = [
             'idempotency_key' => $checkoutKey,
             'customer_name' => $validated['customer_name'],
@@ -110,7 +144,7 @@ class CheckoutController extends Controller
             'require_price_confirmation' => true,
         ];
 
-        // 1. Trata replay idempotente (duplo submit / perda de resposta) mesmo após limpeza ou nova compra no carrinho
+        // 1. Verifica replay idempotente ANTES do TTL/feature-flag para preservar recuperação legítima de pedidos já concluídos
         try {
             $existingOrder = $orderService->findExistingReplayOrder($orderPayload, $buyer);
             if ($existingOrder instanceof Order) {
@@ -123,7 +157,30 @@ class CheckoutController extends Controller
                 ->withErrors(['checkout' => $exception->getMessage()]);
         }
 
-        // 2. Valida o carrinho atual e o vínculo estrito com o snapshot exibido e confirmado
+        // 2. Bloqueia novas submissões se o canal WhatsApp estiver desativado
+        if (! (bool) config('store.checkout.whatsapp_enabled', true)) {
+            return redirect()
+                ->route('cart.index')
+                ->withErrors(['cart' => 'A finalização de pedidos pelo WhatsApp está temporariamente indisponível.']);
+        }
+
+        // 3. Aplica TTL configurável sobre tentativas ainda não concluídas
+        $ttlSeconds = max(1, (int) config('store.orders.checkout_attempt_ttl_minutes', 30)) * 60;
+        $createdAt = isset($attempt['created_at']) && is_int($attempt['created_at']) ? $attempt['created_at'] : 0;
+
+        if ($createdAt <= 0 || (now()->getTimestamp() - $createdAt) > $ttlSeconds) {
+            unset($attempts[$checkoutKey]);
+            $request->session()->put(self::ATTEMPTS_SESSION_KEY, $attempts);
+
+            return redirect()
+                ->route('checkout.index')
+                ->withInput($request->except(['checkout_key', 'price_snapshot_hash']))
+                ->withErrors([
+                    'checkout' => 'Esta sessão de checkout expirou. Revise os valores atualizados e confirme novamente.',
+                ]);
+        }
+
+        // 4. Valida o carrinho atual e o vínculo estrito com o snapshot exibido e confirmado
         $liveSummary = $cartService->summary();
 
         if ($liveSummary['items'] === []) {
@@ -152,7 +209,7 @@ class CheckoutController extends Controller
                 ]);
         }
 
-        // 3. Cria o pedido transacionalmente e só limpa o carrinho correspondente após commit bem-sucedido
+        // 5. Cria o pedido transacionalmente e só limpa o carrinho correspondente após commit bem-sucedido
         try {
             $order = $orderService->createWhatsAppOrder(
                 payload: $orderPayload,
@@ -170,6 +227,32 @@ class CheckoutController extends Controller
         }
 
         return $this->redirectToOrderConfirmation($order, $buyer);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attempts
+     * @return array<string, mixed>
+     */
+    private function pruneAncientAttempts(array $attempts, int $nowTimestamp): array
+    {
+        $retention = max(
+            self::REPLAY_RETENTION_SECONDS,
+            max(1, (int) config('store.orders.checkout_attempt_ttl_minutes', 30)) * 60
+        );
+
+        $kept = [];
+        foreach ($attempts as $key => $entry) {
+            if (! is_string($key) || ! is_array($entry)) {
+                continue;
+            }
+
+            $createdAt = isset($entry['created_at']) && is_int($entry['created_at']) ? $entry['created_at'] : 0;
+            if ($createdAt > 0 && ($nowTimestamp - $createdAt) <= $retention) {
+                $kept[$key] = $entry;
+            }
+        }
+
+        return $kept;
     }
 
     private function redirectToOrderConfirmation(Order $order, ?User $buyer): RedirectResponse

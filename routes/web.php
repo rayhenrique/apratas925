@@ -46,6 +46,7 @@ Route::delete('/carrinho', [CartController::class, 'clear'])
 
 Route::middleware('sensitive.headers')->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'create'])
+        ->middleware('throttle:checkout-page')
         ->block(lockSeconds: 10, waitSeconds: 10)
         ->name('checkout.index');
 
@@ -60,7 +61,7 @@ Route::middleware('sensitive.headers')->group(function (): void {
         ->name('orders.guest.show');
 });
 
-Route::middleware('guest')->group(function (): void {
+Route::middleware(['guest', 'sensitive.headers'])->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:auth-login')

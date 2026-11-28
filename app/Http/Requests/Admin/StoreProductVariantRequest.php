@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StoreProductVariantRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,18 +18,16 @@ class StoreProductVariantRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $rawPrice = is_scalar($this->input('price_override'))
-            ? str_replace(',', '.', trim((string) $this->input('price_override')))
-            : '';
-
         $this->merge([
-            'label' => is_scalar($this->input('label')) ? trim((string) $this->input('label')) : '',
-            'sku' => is_scalar($this->input('sku')) ? Str::upper(trim((string) $this->input('sku'))) : '',
-            'price_override' => $rawPrice !== '' ? $rawPrice : null,
-            'stock_quantity' => is_scalar($this->input('stock_quantity')) && $this->input('stock_quantity') !== ''
-                ? $this->input('stock_quantity')
-                : 0,
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
+            'label' => $this->trimScalarOrKeepNonScalar('label'),
+            'sku' => $this->mapScalarString('sku', Str::upper(...)),
+            'price_override' => $this->mapScalarString(
+                'price_override',
+                static fn (string $v): string => str_replace(',', '.', $v),
+                null
+            ),
+            'stock_quantity' => $this->trimScalarOrKeepNonScalar('stock_quantity', '0'),
+            'is_active' => $this->normalizeBooleanInput('is_active', true),
         ]);
     }
 

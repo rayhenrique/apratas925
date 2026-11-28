@@ -5,8 +5,10 @@ namespace App\Services\Admin;
 use App\Exceptions\Admin\ProductImageException;
 use App\Models\Product;
 use App\Models\ProductImage;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -26,10 +28,11 @@ class ProductImageService
     ];
 
     /**
-     * Valida MIME real (finfo), assinatura/dimensões (getimagesize) e decodificação GD
-     * para JPEG, PNG e WebP, rejeitando SVG, scripts e arquivos inválidos.
+     * Valida MIME real (finfo), assinatura/dimensões (getimagesize), limite de pixels e orçamento
+     * de memória antes da decodificação GD, aplica orientação EXIF e reencodifica em canvas limpo
+     * (removendo metadados EXIF/IPTC/XMP e dados residuais, preservando qualidade e transparência).
      *
-     * @return array{mime: string, extension: string, width: int, height: int, real_path: string}
+     * @return array{mime: string, extension: string, width: int, height: int, sanitized_binary: string}
      */
     public function validateUploadedImage(UploadedFile $file): array
     {
@@ -71,8 +74,8 @@ class ProductImageService
 
         $minWidth = max(1, (int) config('store.images.min_width', 100));
         $minHeight = max(1, (int) config('store.images.min_height', 100));
-        $maxWidth = max($minWidth, (int) config('store.images.max_width', 6000));
-        $maxHeight = max($minHeight, (int) config('store.images.max_height', 6000));
+        $maxWidth = max($minWidth, (int) config('store.images.max_width', 4096));
+        $maxHeight = max($minHeight, (int) config('store.images.max_height', 4096));
 
         if ($width < $minWidth || $height < $minHeight || $width > $maxWidth || $height > $maxHeight) {
             throw new ProductImageException(
@@ -80,25 +83,66 @@ class ProductImageService
             );
         }
 
-        $gdResource = match ($detectedMime) {
+        $maxPixels = max(10_000, (int) config('store.images.max_pixels', 12_500_000));
+        $totalPixels = $width * $height;
+
+        if ($totalPixels <= 0 || $totalPixels > $maxPixels) {
+            throw new ProductImageException(
+                "A quantidade total de pixels ({$totalPixels}) excede o limite de segurança ({$maxPixels})."
+            );
+        }
+
+        $this->assertSafeMemoryBudgetBeforeDecode($totalPixels);
+
+        $sourceImage = match ($detectedMime) {
             'image/jpeg' => @imagecreatefromjpeg($realPath),
             'image/png' => @imagecreatefrompng($realPath),
             'image/webp' => @imagecreatefromwebp($realPath),
             default => false,
         };
 
-        if (! $gdResource instanceof \GdImage) {
+        if (! $sourceImage instanceof \GdImage) {
             throw new ProductImageException('Não foi possível decodificar a imagem enviada; o arquivo pode estar corrompido.');
         }
 
-        unset($gdResource);
+        if ($detectedMime === 'image/jpeg') {
+            $sourceImage = $this->applyExifOrientationIfNeeded($sourceImage, $realPath);
+        }
+
+        $finalWidth = imagesx($sourceImage);
+        $finalHeight = imagesy($sourceImage);
+
+        $cleanCanvas = imagecreatetruecolor($finalWidth, $finalHeight);
+        if (! $cleanCanvas instanceof \GdImage) {
+            unset($sourceImage);
+            throw new ProductImageException('Falha ao alocar buffer seguro para processamento da imagem.');
+        }
+
+        if ($detectedMime === 'image/png' || $detectedMime === 'image/webp') {
+            imagealphablending($cleanCanvas, false);
+            imagesavealpha($cleanCanvas, true);
+            $transparent = imagecolorallocatealpha($cleanCanvas, 0, 0, 0, 127);
+            imagefilledrectangle($cleanCanvas, 0, 0, $finalWidth, $finalHeight, (int) $transparent);
+        } else {
+            $white = imagecolorallocate($cleanCanvas, 255, 255, 255);
+            imagefilledrectangle($cleanCanvas, 0, 0, $finalWidth, $finalHeight, (int) $white);
+        }
+
+        if (! imagecopy($cleanCanvas, $sourceImage, 0, 0, 0, 0, $finalWidth, $finalHeight)) {
+            unset($sourceImage, $cleanCanvas);
+            throw new ProductImageException('Falha ao sanitizar os pixels da imagem enviada.');
+        }
+        unset($sourceImage);
+
+        $sanitizedBinary = $this->encodeCleanCanvas($cleanCanvas, $detectedMime);
+        unset($cleanCanvas);
 
         return [
             'mime' => $detectedMime,
             'extension' => self::MIME_EXTENSION_MAP[$detectedMime],
-            'width' => $width,
-            'height' => $height,
-            'real_path' => $realPath,
+            'width' => $finalWidth,
+            'height' => $finalHeight,
+            'sanitized_binary' => $sanitizedBinary,
         ];
     }
 
@@ -114,8 +158,11 @@ class ProductImageService
         $fileName = Str::uuid()->toString().'.'.$validatedImage['extension'];
         $relativePath = "products/{$product->id}/{$fileName}";
 
-        $contents = file_get_contents($validatedImage['real_path']);
-        if ($contents === false || ! $disk->put($relativePath, $contents, ['visibility' => 'public'])) {
+        if (! $this->isManagedPath($relativePath)) {
+            throw new ProductImageException('Caminho de destino da imagem inválido.');
+        }
+
+        if (! $disk->put($relativePath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
             throw new ProductImageException('Falha ao gravar o arquivo de imagem no armazenamento público.');
         }
 
@@ -162,9 +209,7 @@ class ProductImageService
                 ]);
             }, attempts: 3);
         } catch (Throwable $exception) {
-            if ($this->isManagedPath($relativePath) && $disk->exists($relativePath)) {
-                $disk->delete($relativePath);
-            }
+            $this->safeDeleteFromDisk($disk, $relativePath);
 
             throw $exception;
         }
@@ -188,8 +233,11 @@ class ProductImageService
             $fileName = Str::uuid()->toString().'.'.$validatedImage['extension'];
             $newPath = "products/{$product->id}/{$fileName}";
 
-            $contents = file_get_contents($validatedImage['real_path']);
-            if ($contents === false || ! $disk->put($newPath, $contents, ['visibility' => 'public'])) {
+            if (! $this->isManagedPath($newPath)) {
+                throw new ProductImageException('Caminho de destino da imagem substituta inválido.');
+            }
+
+            if (! $disk->put($newPath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
                 throw new ProductImageException('Falha ao gravar a nova imagem substituta no armazenamento público.');
             }
         }
@@ -236,7 +284,6 @@ class ProductImageService
                         ->update(['is_primary' => false]);
                     $finalPrimary = true;
                 } elseif ($otherSiblings->isEmpty()) {
-                    // Garante que o produto permaneça com uma imagem principal se possuir imagens.
                     $finalPrimary = true;
                 } else {
                     $finalPrimary = false;
@@ -259,17 +306,15 @@ class ProductImageService
 
                 if ($newPath !== null && $oldPath !== $newPath && $this->isManagedPath($oldPath)) {
                     DB::afterCommit(function () use ($disk, $oldPath): void {
-                        if ($disk->exists($oldPath)) {
-                            $disk->delete($oldPath);
-                        }
+                        $this->safeDeleteFromDisk($disk, $oldPath);
                     });
                 }
 
                 return $lockedImage->fresh();
             }, attempts: 3);
         } catch (Throwable $exception) {
-            if ($newPath !== null && $this->isManagedPath($newPath) && $disk->exists($newPath)) {
-                $disk->delete($newPath);
+            if ($newPath !== null) {
+                $this->safeDeleteFromDisk($disk, $newPath);
             }
 
             throw $exception;
@@ -325,9 +370,7 @@ class ProductImageService
 
             if ($this->isManagedPath($pathToDelete)) {
                 DB::afterCommit(function () use ($disk, $pathToDelete): void {
-                    if ($disk->exists($pathToDelete)) {
-                        $disk->delete($pathToDelete);
-                    }
+                    $this->safeDeleteFromDisk($disk, $pathToDelete);
                 });
             }
         }, attempts: 3);
@@ -335,6 +378,154 @@ class ProductImageService
 
     public function isManagedPath(string $path): bool
     {
+        if (str_contains($path, '..') || str_contains($path, '\\') || str_contains($path, "\0")) {
+            return false;
+        }
+
         return preg_match('#^products/\d+/[a-f0-9-]{36}\.(jpg|png|webp)$#', $path) === 1;
+    }
+
+    private function assertSafeMemoryBudgetBeforeDecode(int $totalPixels): void
+    {
+        // Estimativa conservadora: bitmap origem (~5 bytes/px no GD) + canvas limpo (~5 bytes/px) + 2 MB de buffer
+        $estimatedBytes = ($totalPixels * 10) + (2 * 1024 * 1024);
+        $configuredMaxBytes = max(1024 * 1024, (int) config('store.images.max_memory_bytes', 64 * 1024 * 1024));
+
+        if ($estimatedBytes > $configuredMaxBytes) {
+            throw new ProductImageException('A imagem exige memória excessiva para decodificação segura.');
+        }
+
+        $phpMemoryLimit = $this->parseIniBytes((string) ini_get('memory_limit'));
+        if ($phpMemoryLimit > 0) {
+            $availableBytes = $phpMemoryLimit - memory_get_usage(true);
+            $safetyReserve = 8 * 1024 * 1024;
+
+            if ($estimatedBytes > ($availableBytes - $safetyReserve)) {
+                throw new ProductImageException('Memória disponível insuficiente para processar esta imagem com segurança.');
+            }
+        }
+    }
+
+    private function parseIniBytes(string $value): int
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '' || $trimmed === '-1') {
+            return -1;
+        }
+
+        $unit = strtolower(substr($trimmed, -1));
+        $number = (int) $trimmed;
+
+        return match ($unit) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => $number,
+        };
+    }
+
+    private function applyExifOrientationIfNeeded(\GdImage $image, string $realPath): \GdImage
+    {
+        if (! function_exists('exif_read_data')) {
+            return $image;
+        }
+
+        $exif = @exif_read_data($realPath);
+        $orientation = is_array($exif) && isset($exif['Orientation']) ? (int) $exif['Orientation'] : 1;
+
+        if ($orientation <= 1 || $orientation > 8) {
+            return $image;
+        }
+
+        $transformed = $image;
+
+        switch ($orientation) {
+            case 2:
+                imageflip($transformed, IMG_FLIP_HORIZONTAL);
+                break;
+            case 3:
+                $rotated = imagerotate($transformed, 180, 0);
+                if ($rotated instanceof \GdImage) {
+                    $transformed = $rotated;
+                }
+                break;
+            case 4:
+                imageflip($transformed, IMG_FLIP_VERTICAL);
+                break;
+            case 5:
+                imageflip($transformed, IMG_FLIP_HORIZONTAL);
+                $rotated = imagerotate($transformed, 270, 0);
+                if ($rotated instanceof \GdImage) {
+                    $transformed = $rotated;
+                }
+                break;
+            case 6:
+                $rotated = imagerotate($transformed, -90, 0);
+                if ($rotated instanceof \GdImage) {
+                    $transformed = $rotated;
+                }
+                break;
+            case 7:
+                imageflip($transformed, IMG_FLIP_HORIZONTAL);
+                $rotated = imagerotate($transformed, -90, 0);
+                if ($rotated instanceof \GdImage) {
+                    $transformed = $rotated;
+                }
+                break;
+            case 8:
+                $rotated = imagerotate($transformed, 90, 0);
+                if ($rotated instanceof \GdImage) {
+                    $transformed = $rotated;
+                }
+                break;
+        }
+
+        return $transformed;
+    }
+
+    private function encodeCleanCanvas(\GdImage $canvas, string $mime): string
+    {
+        $jpegQuality = max(60, min(95, (int) config('store.images.jpeg_quality', 88)));
+        $webpQuality = max(60, min(95, (int) config('store.images.webp_quality', 88)));
+        $pngCompression = max(0, min(9, (int) config('store.images.png_compression', 6)));
+
+        ob_start();
+        try {
+            $ok = match ($mime) {
+                'image/jpeg' => @imagejpeg($canvas, null, $jpegQuality),
+                'image/png' => @imagepng($canvas, null, $pngCompression),
+                'image/webp' => @imagewebp($canvas, null, $webpQuality),
+                default => false,
+            };
+            $binary = ob_get_clean();
+        } catch (Throwable $exception) {
+            ob_end_clean();
+            throw new ProductImageException('Falha ao reencodificar a imagem enviada.', 0, $exception);
+        }
+
+        if (! $ok || ! is_string($binary) || $binary === '') {
+            throw new ProductImageException('Não foi possível reencodificar a imagem de forma segura.');
+        }
+
+        return $binary;
+    }
+
+    private function safeDeleteFromDisk(Filesystem $disk, string $path): void
+    {
+        if (! $this->isManagedPath($path)) {
+            return;
+        }
+
+        try {
+            if ($disk->exists($path)) {
+                $disk->delete($path);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Falha ao remover arquivo de imagem gerenciado no disco público.', [
+                'path' => $path,
+                'exception_class' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 }

@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\Category;
 use App\Models\User;
+use App\Services\Admin\AdminCatalogService;
 use App\Services\Admin\InventoryService;
+use App\Services\Admin\StoreSettingService;
 use App\Services\OrderService;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -146,6 +149,43 @@ try {
             $result = [
                 'ok' => true,
                 'stock_quantity' => $updatedVariant->stock_quantity,
+            ];
+            break;
+
+        case 'admin_update_store_setting':
+            /** @var StoreSettingService $settingService */
+            $settingService = $app->make(StoreSettingService::class);
+            $setting = $settingService->update([
+                'whatsapp_number' => (string) $config['whatsapp_number'],
+                'free_shipping_label' => (string) $config['free_shipping_label'],
+            ]);
+
+            $result = [
+                'ok' => true,
+                'id' => $setting->id,
+                'whatsapp_number' => $setting->whatsapp_number,
+            ];
+            break;
+
+        case 'admin_soft_delete_category':
+            /** @var AdminCatalogService $catalogService */
+            $catalogService = $app->make(AdminCatalogService::class);
+            $category = Category::query()->findOrFail((int) $config['category_id']);
+            $catalogService->softDeleteCategory($category);
+
+            $result = [
+                'ok' => true,
+            ];
+            break;
+
+        case 'admin_create_product':
+            /** @var AdminCatalogService $catalogService */
+            $catalogService = $app->make(AdminCatalogService::class);
+            $product = $catalogService->createProduct((array) $config['product_data']);
+
+            $result = [
+                'ok' => true,
+                'product_id' => $product->id,
             ];
             break;
 

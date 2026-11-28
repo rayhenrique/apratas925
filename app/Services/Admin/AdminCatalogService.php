@@ -30,9 +30,10 @@ class AdminCatalogService
 
         $search = isset($filters['q']) ? trim((string) $filters['q']) : '';
         if ($search !== '') {
-            $query->where(function (Builder $builder) use ($search): void {
-                $builder->where('name', 'like', "%{$search}%")
-                    ->orWhere('slug', 'like', "%{$search}%");
+            $escaped = $this->escapeLike($search);
+            $query->where(function (Builder $builder) use ($escaped): void {
+                $builder->where('name', 'like', "%{$escaped}%")
+                    ->orWhere('slug', 'like', "%{$escaped}%");
             });
         }
 
@@ -111,14 +112,17 @@ class AdminCatalogService
     public function softDeleteCategory(Category $category): void
     {
         DB::transaction(function () use ($category): void {
+            // Adquire `Category FOR UPDATE` como primeira operação da transação (sem abrir ReadView prévia
+            // e sem adquirir lock em `products` após `categories`, preservando o DAG global `Product -> Category`).
+            // Todas as transações concorrentes que detinham `Category FOR SHARE` já commitaram antes deste ponto.
             $locked = Category::query()
                 ->whereKey($category->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             $hasActiveProducts = Product::query()
+                ->useWritePdo()
                 ->where('category_id', $locked->id)
-                ->sharedLock()
                 ->exists();
 
             if ($hasActiveProducts) {
@@ -166,10 +170,11 @@ class AdminCatalogService
 
         $search = isset($filters['q']) ? trim((string) $filters['q']) : '';
         if ($search !== '') {
-            $query->where(function (Builder $builder) use ($search): void {
-                $builder->where('name', 'like', "%{$search}%")
-                    ->orWhere('slug', 'like', "%{$search}%")
-                    ->orWhereHas('variants', fn (Builder $vq) => $vq->where('sku', 'like', "%{$search}%"));
+            $escaped = $this->escapeLike($search);
+            $query->where(function (Builder $builder) use ($escaped): void {
+                $builder->where('name', 'like', "%{$escaped}%")
+                    ->orWhere('slug', 'like', "%{$escaped}%")
+                    ->orWhereHas('variants', fn (Builder $vq) => $vq->where('sku', 'like', "%{$escaped}%"));
             });
         }
 
@@ -354,10 +359,11 @@ class AdminCatalogService
 
         $search = isset($filters['q']) ? trim((string) $filters['q']) : '';
         if ($search !== '') {
-            $query->where(function (Builder $builder) use ($search): void {
-                $builder->where('sku', 'like', "%{$search}%")
-                    ->orWhere('label', 'like', "%{$search}%")
-                    ->orWhereHas('product', fn (Builder $pq) => $pq->withTrashed()->where('name', 'like', "%{$search}%"));
+            $escaped = $this->escapeLike($search);
+            $query->where(function (Builder $builder) use ($escaped): void {
+                $builder->where('sku', 'like', "%{$escaped}%")
+                    ->orWhere('label', 'like', "%{$escaped}%")
+                    ->orWhereHas('product', fn (Builder $pq) => $pq->withTrashed()->where('name', 'like', "%{$escaped}%"));
             });
         }
 
@@ -510,5 +516,10 @@ class AdminCatalogService
         }
 
         return CartService::centsToDecimal($cents);
+    }
+
+    private function escapeLike(string $term): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
     }
 }

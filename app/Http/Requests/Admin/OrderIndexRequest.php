@@ -4,11 +4,14 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\CheckoutChannel;
 use App\Enums\OrderStatus;
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class OrderIndexRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -17,9 +20,9 @@ class OrderIndexRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'q' => is_scalar($this->input('q')) ? trim((string) $this->input('q')) : null,
-            'status' => is_scalar($this->input('status')) ? trim((string) $this->input('status')) : null,
-            'channel' => is_scalar($this->input('channel')) ? trim((string) $this->input('channel')) : null,
+            'q' => $this->trimScalarOrKeepNonScalar('q', null),
+            'status' => $this->trimScalarOrKeepNonScalar('status', null),
+            'channel' => $this->trimScalarOrKeepNonScalar('channel', null),
         ]);
     }
 

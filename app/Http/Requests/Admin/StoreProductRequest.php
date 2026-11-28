@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StoreProductRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,28 +18,27 @@ class StoreProductRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $name = is_scalar($this->input('name')) ? trim((string) $this->input('name')) : '';
-        $rawSlug = is_scalar($this->input('slug')) ? trim((string) $this->input('slug')) : '';
-        $rawPrice = is_scalar($this->input('base_price'))
-            ? str_replace(',', '.', trim((string) $this->input('base_price')))
-            : '';
+        $name = $this->trimScalarOrKeepNonScalar('name');
+        $rawSlug = $this->input('slug');
+
+        if ($rawSlug === null || (is_scalar($rawSlug) && trim((string) $rawSlug) === '')) {
+            $slug = is_string($name) ? Str::slug($name) : '';
+        } elseif (is_scalar($rawSlug)) {
+            $slug = Str::slug(trim((string) $rawSlug));
+        } else {
+            $slug = $rawSlug;
+        }
 
         $this->merge([
-            'category_id' => is_scalar($this->input('category_id')) ? $this->input('category_id') : null,
+            'category_id' => $this->trimScalarOrKeepNonScalar('category_id', null),
             'name' => $name,
-            'slug' => Str::slug($rawSlug !== '' ? $rawSlug : $name),
-            'short_description' => is_scalar($this->input('short_description')) && trim((string) $this->input('short_description')) !== ''
-                ? trim((string) $this->input('short_description'))
-                : null,
-            'description' => is_scalar($this->input('description')) && trim((string) $this->input('description')) !== ''
-                ? trim((string) $this->input('description'))
-                : null,
-            'material_purity' => is_scalar($this->input('material_purity')) && trim((string) $this->input('material_purity')) !== ''
-                ? trim((string) $this->input('material_purity'))
-                : '925',
-            'base_price' => $rawPrice,
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
-            'is_featured' => $this->has('is_featured') ? $this->boolean('is_featured') : false,
+            'slug' => $slug,
+            'short_description' => $this->trimScalarOrKeepNonScalar('short_description', null),
+            'description' => $this->trimScalarOrKeepNonScalar('description', null),
+            'material_purity' => $this->trimScalarOrKeepNonScalar('material_purity', '925'),
+            'base_price' => $this->mapScalarString('base_price', static fn (string $v): string => str_replace(',', '.', $v)),
+            'is_active' => $this->normalizeBooleanInput('is_active', true),
+            'is_featured' => $this->normalizeBooleanInput('is_featured', false),
         ]);
     }
 

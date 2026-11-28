@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Closure;
 use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateStoreSettingRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,16 +18,12 @@ class UpdateStoreSettingRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $rawNumber = is_scalar($this->input('whatsapp_number'))
-            ? (string) $this->input('whatsapp_number')
-            : '';
-        $digits = preg_replace('/\D+/', '', $rawNumber) ?? '';
-
         $this->merge([
-            'whatsapp_number' => $digits,
-            'free_shipping_label' => is_scalar($this->input('free_shipping_label'))
-                ? trim((string) $this->input('free_shipping_label'))
-                : '',
+            'whatsapp_number' => $this->mapScalarString(
+                'whatsapp_number',
+                static fn (string $v): string => preg_replace('/\D+/', '', $v) ?? ''
+            ),
+            'free_shipping_label' => $this->trimScalarOrKeepNonScalar('free_shipping_label'),
         ]);
     }
 
@@ -38,15 +37,19 @@ class UpdateStoreSettingRequest extends FormRequest
                 'required',
                 'string',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    $digits = (string) $value;
+                    if (! is_string($value)) {
+                        $fail('Informe um número brasileiro de WhatsApp válido com DDI 55 e DDD.');
 
-                    if (preg_match('/^55[1-9]{2}(?:9\d{8}|[2-8]\d{7})$/', $digits) !== 1) {
+                        return;
+                    }
+
+                    if (preg_match('/^55[1-9]{2}(?:9\d{8}|[2-8]\d{7})$/', $value) !== 1) {
                         $fail('Informe um número brasileiro de WhatsApp válido com DDI 55 e DDD (ex.: 5511987654321).');
 
                         return;
                     }
 
-                    if (app()->environment('production') && StoreSettingSeeder::isPlaceholderWhatsapp($digits)) {
+                    if (app()->environment('production') && StoreSettingSeeder::isPlaceholderWhatsapp($value)) {
                         $fail('Números de WhatsApp fictícios ou placeholder são bloqueados em produção.');
                     }
                 },

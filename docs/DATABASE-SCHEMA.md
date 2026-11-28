@@ -138,6 +138,7 @@ orders (1) ────< (N) payment_transactions
 
 ### `store_settings`
 - `id`: `bigIncrements` (PK)
+- `singleton_key`: `unsignedTinyInteger` (default `1`, `unique`, `check (singleton_key = 1)`) — garante registro único em banco mesmo sob concorrência
 - `whatsapp_number`: `string` (20, not null)
 - `free_shipping_label`: `string` (100, default `'Frete Grátis para Todo o Brasil'`)
 - `created_at`, `updated_at`: `timestamps`

@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
 class ForgotPasswordRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return true;
@@ -16,7 +19,7 @@ class ForgotPasswordRequest extends FormRequest
     {
         if ($this->has('email')) {
             $this->merge([
-                'email' => Str::lower(trim((string) $this->input('email'))),
+                'email' => $this->mapScalarString('email', Str::lower(...)),
             ]);
         }
     }

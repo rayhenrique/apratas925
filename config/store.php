@@ -27,6 +27,7 @@ return [
     'orders' => [
         'reservation_hours' => max(1, (int) env('ORDER_RESERVATION_HOURS', 24)),
         'guest_token_ttl_days' => max(1, (int) env('ORDER_GUEST_TOKEN_TTL_DAYS', 30)),
+        'checkout_attempt_ttl_minutes' => max(1, (int) env('ORDER_CHECKOUT_ATTEMPT_TTL_MINUTES', 30)),
         'max_units_per_order' => max(1, (int) env('ORDER_MAX_UNITS', 50)),
         'max_distinct_items_per_order' => max(1, (int) env('ORDER_MAX_DISTINCT_ITEMS', 25)),
         'max_pending_per_buyer' => max(1, (int) env('ORDER_MAX_PENDING_PER_BUYER', 5)),
@@ -41,8 +42,13 @@ return [
         'max_kb' => 5120,
         'min_width' => 100,
         'min_height' => 100,
-        'max_width' => 6000,
-        'max_height' => 6000,
+        'max_width' => 4096,
+        'max_height' => 4096,
+        'max_pixels' => max(10_000, (int) env('STORE_IMAGE_MAX_PIXELS', 12_500_000)),
+        'max_memory_bytes' => max(8 * 1024 * 1024, (int) env('STORE_IMAGE_MAX_MEMORY_BYTES', 64 * 1024 * 1024)),
+        'jpeg_quality' => 88,
+        'webp_quality' => 88,
+        'png_compression' => 6,
         'allowed_mimes' => ['image/jpeg', 'image/png', 'image/webp'],
     ],
 

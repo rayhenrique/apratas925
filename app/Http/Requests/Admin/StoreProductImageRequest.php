@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreProductImageRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -14,13 +17,9 @@ class StoreProductImageRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'alt_text' => is_scalar($this->input('alt_text')) && trim((string) $this->input('alt_text')) !== ''
-                ? trim((string) $this->input('alt_text'))
-                : null,
-            'is_primary' => $this->has('is_primary') ? $this->boolean('is_primary') : false,
-            'sort_order' => is_scalar($this->input('sort_order')) && $this->input('sort_order') !== ''
-                ? $this->input('sort_order')
-                : null,
+            'alt_text' => $this->trimScalarOrKeepNonScalar('alt_text', null),
+            'is_primary' => $this->normalizeBooleanInput('is_primary', false),
+            'sort_order' => $this->trimScalarOrKeepNonScalar('sort_order', null),
         ]);
     }
 

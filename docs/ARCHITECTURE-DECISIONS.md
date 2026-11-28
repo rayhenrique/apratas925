@@ -91,6 +91,15 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - Gerenciar pedidos exclusivamente via `OrderService` (`confirmPayment`, `cancelOrder`, `markAsShipped`, `markAsDelivered`, `updateTrackingCode`, `updateInternalNotes`, `revokeGuestAccessToken`), adicionando `orders.internal_notes` (oculto em `$hidden` e fora de `$fillable`) separado de `orders.notes` (somente leitura no painel).
   - Gerenciar `StoreSetting` via `StoreSettingService` exigindo DDI `55`, bloqueando placeholders em `production`, mantendo `shipping_amount = 0.00` e `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
 
+### AD-16 — Auditoria e Hardening de Segurança, Concorrência e Imagens (Fase 4E)
+- **Decisão:**
+  - **Checkout, TTL e Recuperação Pós-Falha:** aplicar TTL configurável (`ORDER_CHECKOUT_ATTEMPT_TTL_MINUTES=30`) para tentativas abertas em `checkout.attempts` verificando replays idempotentes **antes** do TTL; inicializar `checkout.buyer_scope_token` em `GET /checkout` e derivar o token visitante via `HMAC-SHA256` (`APP_KEY` + `scopeKey` + `idempotencyKey`) mantendo apenas `SHA-256` em `orders.guest_token_hash`, permitindo recuperação exata mesmo após falha entre o commit no MySQL e a persistência da sessão sem rotacionar o hash nem invalidar links legítimos.
+  - **Feature Flags e Validação Pré-Reserva:** impor `CHECKOUT_WHATSAPP_ENABLED` e `CHECKOUT_MERCADO_PAGO_ENABLED` no servidor e validar o número de WhatsApp em `StoreSetting` **antes** de iniciar transação ou reservar estoque.
+  - **Entradas Não Escalares:** rejeitar arrays/objetos em campos escalares com HTTP 422/302 (nunca HTTP 500 e nunca coerção silenciosa para `null`) via `NormalizesScalarInput`.
+  - **Concorrência e Locks:** serializar a checagem de `max_pending_per_buyer` entre múltiplas sessões do mesmo comprador via `Cache::lock('orders:buyer-pending:...')`; eliminar a leitura bloqueante reversa `Category -> Product` em `softDeleteCategory()`; e impor linha única física em `store_settings` com `singleton_key = 1` (`UNIQUE` + `CHECK`) e `upsert` atômico.
+  - **Hardening de Imagens:** limitar dimensões a `4096x4096`, pixels totais (`max_pixels = 12.500.000`) e orçamento estimado de memória antes da decodificação GD; aplicar orientação EXIF em JPEG e reencodificar em canvas TrueColor limpo (removendo metadados EXIF/GPS e dados residuais, preservando qualidade e canal alfa em PNG/WebP), com `DB::afterCommit` resiliente a falhas de disco.
+  - **Privacidade em Logs e Cabeçalhos:** redigir tokens (`/pedidos/acompanhar/[REDACTED]`, `/redefinir-senha/[REDACTED]`), credenciais e PII nos logs via `CustomizeSanitizedLogger` + `#[\SensitiveParameter]`, estender `sensitive.headers` às rotas de autenticação/reset, invalidar sessões ativas em banco após reset de senha e documentar sanitização de logs do Nginx e `TrustProxies` em `docs/BACKEND-AUDIT.md`.
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
@@ -104,12 +113,8 @@ Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_E
 
 ---
 
-## 3. Pendências para as Próximas Subfases
+## 3. Pendências para as Próximas Fases
 
-- **Fase 4D:** Concluída (`AD-15`).
-- **Fase 4E (Auditoria e Hardening da Fase 4):**
-  - Revisar fluxos completos de serviços, concorrência, autorização, N+1 e integridade transacional.
-  - Aplicar TTL nas tentativas de checkout (`checkout.attempts`).
-  - Reforçar validação contra payloads não escalares nos pontos de entrada.
-  - Garantir recuperação segura do token visitante após falha entre commit do pedido e persistência da sessão.
-  - Auditar proteção de tokens em logs e reforçar o enforcement das feature flags (`CHECKOUT_WHATSAPP_ENABLED`, `CHECKOUT_MERCADO_PAGO_ENABLED`).
+- **Fase 4 (4A a 4E):** Concluída (`AD-12` a `AD-16`; relatório completo em `docs/BACKEND-AUDIT.md`).
+- **Fase 5:** Implementação do design system editorial mobile-first em Blade + Tailwind CSS + Alpine.js (estado de UI) + GSAP (`ScrollTrigger` respeitando `prefers-reduced-motion`).
+- **Etapa VPS:** Configuração de Nginx (com sanitização de access logs), `TrustProxies` restrito, HTTPS, `cron` (`schedule:run`), SMTP transacional real e ativação do Mercado Pago (`CHECKOUT_MERCADO_PAGO_ENABLED=true`).

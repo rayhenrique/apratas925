@@ -446,9 +446,22 @@ class CartService
                 $warnings[] = $issueMessage;
                 $lineTotalCents = $unitPriceCents * $quantity;
             } else {
-                $lineTotalCents = $unitPriceCents * $quantity;
-                $subtotalCents += $lineTotalCents;
-                $itemsCount += $quantity;
+                if (
+                    $unitPriceCents > OrderService::MAX_DECIMAL_10_2_CENTS
+                    || $unitPriceCents > intdiv(OrderService::MAX_DECIMAL_10_2_CENTS, $quantity)
+                    || $subtotalCents > (OrderService::MAX_DECIMAL_10_2_CENTS - ($unitPriceCents * $quantity))
+                ) {
+                    $status = 'limit_exceeded';
+                    $isAvailable = false;
+                    $hasIssues = true;
+                    $hasBlockingIssues = true;
+                    $issueMessage = "O subtotal de \"{$product->name} ({$variant->label})\" excede o limite monetário permitido.";
+                    $warnings[] = $issueMessage;
+                } else {
+                    $lineTotalCents = $unitPriceCents * $quantity;
+                    $subtotalCents += $lineTotalCents;
+                    $itemsCount += $quantity;
+                }
             }
 
             if ($priceChanged) {
@@ -480,6 +493,8 @@ class CartService
 
         $shippingCents = 0;
         $totalCents = $subtotalCents + $shippingCents;
+        $hasEnabledCheckoutChannel = (bool) config('store.checkout.whatsapp_enabled', true)
+            || (bool) config('store.checkout.mercado_pago_enabled', false);
 
         return [
             'items' => $items,
@@ -494,7 +509,7 @@ class CartService
             'warnings' => $warnings,
             'has_issues' => $hasIssues,
             'has_blocking_issues' => $hasBlockingIssues,
-            'can_checkout' => $itemsCount > 0 && ! $hasBlockingIssues,
+            'can_checkout' => $itemsCount > 0 && ! $hasBlockingIssues && $hasEnabledCheckoutChannel,
         ];
     }
 
@@ -568,7 +583,7 @@ class CartService
         }
 
         try {
-            return Cache::lock($lockKey, 5)->block(3, function () use ($lockKey, $callback): mixed {
+            return Cache::lock($lockKey, 10)->block(10, function () use ($lockKey, $callback): mixed {
                 $this->heldSessionLocks[$lockKey] = true;
 
                 try {

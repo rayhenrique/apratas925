@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StoreCategoryRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,19 +18,23 @@ class StoreCategoryRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $name = is_scalar($this->input('name')) ? trim((string) $this->input('name')) : '';
-        $rawSlug = is_scalar($this->input('slug')) ? trim((string) $this->input('slug')) : '';
+        $name = $this->trimScalarOrKeepNonScalar('name');
+        $rawSlug = $this->input('slug');
+
+        if ($rawSlug === null || (is_scalar($rawSlug) && trim((string) $rawSlug) === '')) {
+            $slug = is_string($name) ? Str::slug($name) : '';
+        } elseif (is_scalar($rawSlug)) {
+            $slug = Str::slug(trim((string) $rawSlug));
+        } else {
+            $slug = $rawSlug;
+        }
 
         $this->merge([
             'name' => $name,
-            'slug' => Str::slug($rawSlug !== '' ? $rawSlug : $name),
-            'description' => is_scalar($this->input('description')) && trim((string) $this->input('description')) !== ''
-                ? trim((string) $this->input('description'))
-                : null,
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
-            'sort_order' => is_scalar($this->input('sort_order')) && $this->input('sort_order') !== ''
-                ? $this->input('sort_order')
-                : 0,
+            'slug' => $slug,
+            'description' => $this->trimScalarOrKeepNonScalar('description', null),
+            'is_active' => $this->normalizeBooleanInput('is_active', true),
+            'sort_order' => $this->trimScalarOrKeepNonScalar('sort_order', '0'),
         ]);
     }
 

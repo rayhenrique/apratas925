@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return true;
@@ -16,9 +19,9 @@ class RegisterRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'name' => trim((string) $this->input('name')),
-            'email' => Str::lower(trim((string) $this->input('email'))),
-            'phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null,
+            'name' => $this->trimScalarOrKeepNonScalar('name'),
+            'email' => $this->mapScalarString('email', Str::lower(...)),
+            'phone' => $this->trimScalarOrKeepNonScalar('phone', null),
         ]);
     }
 
@@ -31,7 +34,7 @@ class RegisterRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:20'],
-            'password' => ['required', 'confirmed', Password::defaults()],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ];
     }
 }

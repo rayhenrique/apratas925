@@ -20,6 +20,20 @@ class StoreSetting extends Model
     ];
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'singleton_key' => 1,
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'singleton_key',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

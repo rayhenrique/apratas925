@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
 
-> **Estado atual do projeto:** Fases 1, 2, 3, 4A, 4B, 4C e **4D** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa, `OrderPolicy`, catálogo/busca, `CartService` com Session Blocking, `OrderService` transacional, `CheckoutController`, `WhatsAppCheckoutService`, consulta visitante por token de 256 bits e back-end administrativo completo em `/admin`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3 e **4 (4A, 4B, 4C, 4D e 4E)** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa, `OrderPolicy`, catálogo/busca, `CartService` com Session Blocking, `OrderService` transacional, `CheckoutController`, `WhatsAppCheckoutService`, consulta visitante por token de 256 bits, back-end administrativo completo em `/admin` e auditoria/hardening de segurança, concorrência e imagens em [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md)). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 
@@ -128,6 +128,12 @@ Adicione no `crontab` do usuário da aplicação na VPS:
 * * * * * cd /var/www/apratas925 && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+### Segurança de Proxy e Access Logs na Futura VPS
+
+Antes de expor a aplicação na VPS, aplique obrigatoriamente as configurações documentadas na seção 3 de [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md):
+- **Sanitização de Access Logs (Nginx):** mascarar `/pedidos/acompanhar/<token>` e `/redefinir-senha/<token>` via `map $request_uri $sanitized_request_uri` para nunca registrar tokens em disco.
+- **Proxy Reverso (`TrustProxies`):** confiar exclusivamente nos IPs internos do proxy (`127.0.0.1`, `::1`), nunca usando `*` aberto à internet.
+
 ---
 
 ## Documentação do Projeto
@@ -137,4 +143,5 @@ Adicione no `crontab` do usuário da aplicação na VPS:
 - [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) — Escopo do MVP
 - [`docs/DATABASE-SCHEMA.md`](docs/DATABASE-SCHEMA.md) — Especificação das tabelas, FKs e índices
 - [`docs/ARCHITECTURE-DECISIONS.md`](docs/ARCHITECTURE-DECISIONS.md) — Decisões técnicas aprovadas e pendências
+- [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) — Auditoria de segurança, concorrência e integridade (Fase 4E)
 - [`docs/TASKS.md`](docs/TASKS.md) — Plano de execução sequencial

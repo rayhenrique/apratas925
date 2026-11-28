@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -9,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 class UpdateProductVariantRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -16,15 +19,15 @@ class UpdateProductVariantRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $rawPrice = is_scalar($this->input('price_override'))
-            ? str_replace(',', '.', trim((string) $this->input('price_override')))
-            : '';
-
         $this->merge([
-            'label' => is_scalar($this->input('label')) ? trim((string) $this->input('label')) : '',
-            'sku' => is_scalar($this->input('sku')) ? Str::upper(trim((string) $this->input('sku'))) : '',
-            'price_override' => $rawPrice !== '' ? $rawPrice : null,
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : false,
+            'label' => $this->trimScalarOrKeepNonScalar('label'),
+            'sku' => $this->mapScalarString('sku', Str::upper(...)),
+            'price_override' => $this->mapScalarString(
+                'price_override',
+                static fn (string $v): string => str_replace(',', '.', $v),
+                null
+            ),
+            'is_active' => $this->normalizeBooleanInput('is_active', false),
         ]);
     }
 

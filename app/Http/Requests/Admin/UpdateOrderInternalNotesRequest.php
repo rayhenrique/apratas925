@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateOrderInternalNotesRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -14,9 +17,7 @@ class UpdateOrderInternalNotesRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'internal_notes' => is_scalar($this->input('internal_notes')) && trim((string) $this->input('internal_notes')) !== ''
-                ? trim((string) $this->input('internal_notes'))
-                : null,
+            'internal_notes' => $this->trimScalarOrKeepNonScalar('internal_notes', null),
         ]);
     }
 

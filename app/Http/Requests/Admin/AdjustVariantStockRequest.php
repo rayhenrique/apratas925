@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AdjustVariantStockRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,8 +18,8 @@ class AdjustVariantStockRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'direction' => is_scalar($this->input('direction')) ? trim((string) $this->input('direction')) : '',
-            'quantity' => is_scalar($this->input('quantity')) ? $this->input('quantity') : null,
+            'direction' => $this->trimScalarOrKeepNonScalar('direction'),
+            'quantity' => $this->trimScalarOrKeepNonScalar('quantity', null),
         ]);
     }
 

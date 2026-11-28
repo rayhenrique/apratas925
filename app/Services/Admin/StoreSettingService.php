@@ -24,6 +24,9 @@ class StoreSettingService
     }
 
     /**
+     * Atualiza de forma atômica o registro único (`singleton_key = 1`) de `store_settings`,
+     * impedindo criação duplicada mesmo sob requisições administrativas concorrentes.
+     *
      * @param  array{whatsapp_number: string, free_shipping_label: string}  $data
      */
     public function update(array $data): StoreSetting
@@ -48,24 +51,26 @@ class StoreSettingService
         }
 
         return DB::transaction(function () use ($digits, $freeShippingLabel): StoreSetting {
-            $setting = StoreSetting::query()
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->first();
+            $now = now();
 
-            if (! $setting instanceof StoreSetting) {
-                return StoreSetting::query()->create([
-                    'whatsapp_number' => $digits,
-                    'free_shipping_label' => $freeShippingLabel,
-                ]);
-            }
+            DB::table('store_settings')->upsert(
+                [
+                    [
+                        'singleton_key' => 1,
+                        'whatsapp_number' => $digits,
+                        'free_shipping_label' => $freeShippingLabel,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ],
+                ],
+                ['singleton_key'],
+                ['whatsapp_number', 'free_shipping_label', 'updated_at'],
+            );
 
-            $setting->update([
-                'whatsapp_number' => $digits,
-                'free_shipping_label' => $freeShippingLabel,
-            ]);
-
-            return $setting->fresh();
+            return StoreSetting::query()
+                ->useWritePdo()
+                ->where('singleton_key', 1)
+                ->firstOrFail();
         }, attempts: 3);
     }
 }

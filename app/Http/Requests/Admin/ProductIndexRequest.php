@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ProductIndexRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,16 +18,12 @@ class ProductIndexRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'q' => is_scalar($this->input('q')) ? trim((string) $this->input('q')) : null,
-            'category_id' => is_scalar($this->input('category_id')) && $this->input('category_id') !== ''
-                ? $this->input('category_id')
-                : null,
-            'status' => is_scalar($this->input('status')) ? trim((string) $this->input('status')) : null,
-            'featured' => is_scalar($this->input('featured')) && $this->input('featured') !== ''
-                ? trim((string) $this->input('featured'))
-                : null,
-            'trashed' => is_scalar($this->input('trashed')) ? trim((string) $this->input('trashed')) : null,
-            'ordenar' => is_scalar($this->input('ordenar')) ? trim((string) $this->input('ordenar')) : null,
+            'q' => $this->trimScalarOrKeepNonScalar('q', null),
+            'category_id' => $this->trimScalarOrKeepNonScalar('category_id', null),
+            'status' => $this->trimScalarOrKeepNonScalar('status', null),
+            'featured' => $this->trimScalarOrKeepNonScalar('featured', null),
+            'trashed' => $this->trimScalarOrKeepNonScalar('trashed', null),
+            'ordenar' => $this->trimScalarOrKeepNonScalar('ordenar', null),
         ]);
     }
 

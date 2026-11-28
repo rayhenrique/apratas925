@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CancelOrderRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -14,7 +17,7 @@ class CancelOrderRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'reason' => is_scalar($this->input('reason')) ? trim((string) $this->input('reason')) : '',
+            'reason' => $this->trimScalarOrKeepNonScalar('reason'),
         ]);
     }
 

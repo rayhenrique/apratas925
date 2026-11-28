@@ -15,7 +15,7 @@
   - [x] Criar middleware `EnsureUserIsAdmin` registrado em `bootstrap/app.php` para rotas administrativas e redirecionamentos seguros por perfil.
   - [x] Criar `OrderPolicy` para restringir visualização de pedidos ao dono autenticado ou ao admin (bloqueando pedidos visitantes sem `user_id` para clientes).
 
-- [ ] **Fase 4: Form Requests, Services e Controllers**
+- [x] **Fase 4: Form Requests, Services e Controllers**
   - [x] **Fase 4A — Catálogo, Busca e Carrinho**
     - [x] Endurecer `resolveSafeRedirect()` em `AuthenticatedSessionController` (mesma origem HTTP/HTTPS, porta/esquema, bloqueio de barras invertidas, userinfo e destinos admin para não-admins).
     - [x] Criar `ProductCatalogRequest`, `HomeController` (`$categories`, `$featuredProducts`, `$storeSettings`, `$cartSummary`) e `ProductController` (`GET /produtos?q=...` paginado, filtros, ordenação determinística, detalhe por `slug`, exibição de ativos esgotados e prevenção de N+1).
@@ -30,9 +30,9 @@
     - [x] Implementar consulta segura de pedidos visitantes por token de 256 bits (`guest_token_hash` SHA-256, expiração configurável, revogação, `GuestOrderController` e headers `no-store` / `no-referrer`).
   - [x] **Fase 4D — Back-End Administrativo**
     - [x] Criar `FormRequest`s, Policies (`Category`, `Product`, `ProductVariant`, `ProductImage`, `StoreSetting`, `OrderPolicy`), Services (`AdminDashboardService`, `AdminCatalogService`, `InventoryService`, `ProductImageService`, `StoreSettingService`), controllers enxutos e views Blade mínimas sob `/admin` para dashboard, categorias, produtos, imagens (JPEG/PNG/WebP validados via `finfo`/`getimagesize`/GD), variações/estoque transacional, pedidos/rastreio/notas internas/revogação de token e `store_settings`.
-  - [ ] **Fase 4E — Auditoria e Hardening da Fase 4**
-    - [ ] Revisar fluxos completos de serviços, concorrência, autorização, N+1 e integridade transacional da Fase 4.
-    - [ ] Endurecer explicitamente: (1) TTL das tentativas de checkout (`checkout.attempts`), (2) rejeição consistente de payloads não escalares, (3) recuperação segura do token visitante após falha entre commit e persistência da sessão, (4) proteção contra vazamento de tokens em logs/exceções e (5) enforcement estrito das feature flags (`CHECKOUT_WHATSAPP_ENABLED` e `CHECKOUT_MERCADO_PAGO_ENABLED`).
+  - [x] **Fase 4E — Auditoria e Hardening da Fase 4**
+    - [x] Revisar fluxos completos de serviços, concorrência (locks DAG em `softDeleteCategory`, serialização multi-sessão de `max_pending_per_buyer` e singleton físico em `store_settings`), reencodificação sanitizante de imagens (limites de pixels/memória pré-GD, orientação EXIF e preservação de transparência), autorização, N+1, dependências (`composer audit`, `npm audit`, `check-platform-reqs`) e documentar em `docs/BACKEND-AUDIT.md`.
+    - [x] Endurecer explicitamente: (1) TTL das tentativas de checkout (`checkout.attempts`) preservando replay legítimo, (2) rejeição consistente de payloads não escalares sem HTTP 500 (`NormalizesScalarInput`), (3) recuperação segura do token visitante via `HMAC-SHA256` após falha entre commit e persistência da sessão, (4) proteção contra vazamento de tokens/PII em logs/exceções (`CustomizeSanitizedLogger` + `#[\SensitiveParameter]`) e (5) enforcement estrito das feature flags (`CHECKOUT_WHATSAPP_ENABLED` e `CHECKOUT_MERCADO_PAGO_ENABLED`) e WhatsApp antes da reserva de estoque.
   - [ ] **Etapa Futura VPS — Mercado Pago**
     - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
 

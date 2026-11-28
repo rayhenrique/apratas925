@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Catalog;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ProductCatalogRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return true;
@@ -14,9 +17,9 @@ class ProductCatalogRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'q' => $this->filled('q') ? trim((string) $this->input('q')) : null,
-            'categoria' => $this->filled('categoria') ? trim((string) $this->input('categoria')) : null,
-            'ordenar' => $this->filled('ordenar') ? trim((string) $this->input('ordenar')) : null,
+            'q' => $this->trimScalarOrKeepNonScalar('q', null),
+            'categoria' => $this->trimScalarOrKeepNonScalar('categoria', null),
+            'ordenar' => $this->trimScalarOrKeepNonScalar('ordenar', null),
         ]);
     }
 

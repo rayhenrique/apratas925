@@ -7,11 +7,12 @@ use App\Exceptions\Orders\WhatsAppCheckoutException;
 use App\Services\OrderService;
 use App\Services\WhatsAppCheckoutService;
 use Illuminate\View\View;
+use SensitiveParameter;
 
 class GuestOrderController extends Controller
 {
     public function show(
-        string $token,
+        #[SensitiveParameter] string $token,
         OrderService $orderService,
         WhatsAppCheckoutService $whatsAppCheckoutService,
     ): View {

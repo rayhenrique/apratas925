@@ -13,7 +13,7 @@
             <a href="{{ route('home') }}" class="text-lg font-semibold">A. Pratas 925</a>
 
             <form method="GET" action="{{ route('products.index') }}" class="flex gap-2">
-                <input type="search" name="q" value="{{ request('q') }}" placeholder="Buscar joias..."
+                <input type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="Buscar joias..."
                        class="rounded border border-[#E8E6E1] px-3 py-1.5 text-sm">
                 <button type="submit" class="rounded bg-[#141414] px-3 py-1.5 text-sm text-white">Buscar</button>
             </form>

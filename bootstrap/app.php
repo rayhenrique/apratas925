@@ -29,12 +29,32 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash([
+            'current_password',
+            'password',
+            'password_confirmation',
+            'token',
+            'checkout_key',
+            'price_snapshot_hash',
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
-            if ($request->is('checkout', 'checkout/*', 'pedidos/acompanhar/*', 'minha-conta/*', 'admin', 'admin/*')) {
+            if ($request->is(
+                'checkout',
+                'checkout/*',
+                'pedidos/acompanhar/*',
+                'minha-conta/*',
+                'admin',
+                'admin/*',
+                'login',
+                'cadastro',
+                'esqueci-minha-senha',
+                'redefinir-senha/*',
+            )) {
                 $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
                 $response->headers->set('Pragma', 'no-cache');
                 $response->headers->set('Referrer-Policy', 'no-referrer');

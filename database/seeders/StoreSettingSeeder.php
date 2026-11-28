@@ -37,7 +37,8 @@ class StoreSettingSeeder extends Seeder
 
         $now = now();
 
-        DB::table('store_settings')->insert([
+        DB::table('store_settings')->insertOrIgnore([
+            'singleton_key' => 1,
             'whatsapp_number' => $whatsappNumber,
             'free_shipping_label' => $freeShippingLabel !== ''
                 ? $freeShippingLabel

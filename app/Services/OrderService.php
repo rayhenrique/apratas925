@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Exceptions\Orders\InvalidOrderTransitionException;
 use App\Exceptions\Orders\OrderDomainException;
 use App\Exceptions\Orders\OrderIdempotencyConflictException;
+use App\Exceptions\Orders\WhatsAppCheckoutException;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -14,13 +15,17 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Session\SessionManager;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use SensitiveParameter;
 
 class OrderService
 {
@@ -39,7 +44,18 @@ class OrderService
 
     public function __construct(
         private readonly SessionManager $sessionManager,
+        private readonly WhatsAppCheckoutService $whatsAppCheckoutService,
+        private readonly Encrypter $encrypter,
     ) {}
+
+    /**
+     * Inicializa e persiste o token de escopo do comprador visitante na sessão (ex.: durante `GET /checkout`),
+     * garantindo recuperação determinística do pedido mesmo se ocorrer falha após o commit do `POST /checkout`.
+     */
+    public function ensureBuyerScopeInitialized(): string
+    {
+        return $this->resolveBuyerScopeKey(null, null, null, true);
+    }
 
     /**
      * Verifica se já existe um pedido commitado para a `idempotency_key` informada,
@@ -75,7 +91,7 @@ class OrderService
         $existing = $this->resolveExistingIdempotentOrder($idempotencyKey, $scopeKey, $payloadHash);
 
         if ($existing instanceof Order && $existing->user_id === null) {
-            $existing->setPlainGuestToken($this->recoverSessionGuestToken($existing->id));
+            $existing->setPlainGuestToken($this->recoverGuestTokenForOrder($existing, $scopeKey, $idempotencyKey));
         }
 
         return $existing;
@@ -92,6 +108,8 @@ class OrderService
         ?User $buyer = null,
         ?string $buyerSessionId = null,
     ): Order {
+        $this->assertRequestedChannelAllowed($payload['checkout_channel'] ?? CheckoutChannel::WhatsApp);
+
         $normalizedData = $this->normalizeAndValidateOrderPayload($payload);
         $consolidatedItems = $this->consolidateAndValidateItems(
             $payload['items'] ?? [],
@@ -123,236 +141,255 @@ class OrderService
             $existing = $this->resolveExistingIdempotentOrder($idempotencyKey, $scopeKey, $payloadHash);
             if ($existing !== null) {
                 if ($existing->user_id === null) {
-                    $existing->setPlainGuestToken($this->recoverSessionGuestToken($existing->id));
+                    $existing->setPlainGuestToken($this->recoverGuestTokenForOrder($existing, $scopeKey, $idempotencyKey));
                 }
 
                 return $existing;
             }
         }
 
-        $plainGuestToken = $buyer === null ? bin2hex(random_bytes(32)) : null;
+        if (! (bool) config('store.checkout.whatsapp_enabled', true)) {
+            throw new OrderDomainException('A finalização de pedidos pelo WhatsApp está temporariamente indisponível.');
+        }
 
         try {
-            $order = DB::transaction(function () use (
-                $normalizedData,
-                $consolidatedItems,
+            $this->whatsAppCheckoutService->resolveValidatedDestinationNumber();
+        } catch (WhatsAppCheckoutException $exception) {
+            throw new OrderDomainException($exception->getMessage(), 0, $exception);
+        }
+
+        $plainGuestToken = null;
+        if ($buyer === null) {
+            $plainGuestToken = ($idempotencyKey !== null && $scopeKey !== 'guest:stateless')
+                ? $this->deriveDeterministicGuestToken($scopeKey, $idempotencyKey)
+                : bin2hex(random_bytes(32));
+        }
+
+        try {
+            $order = $this->runWithBuyerConcurrencyLock(
                 $buyer,
-                $idempotencyKey,
                 $scopeKey,
-                $payloadHash,
-                $plainGuestToken,
-            ): Order {
-                $variantIds = array_keys($consolidatedItems);
+                fn (): Order => DB::transaction(function () use (
+                    $normalizedData,
+                    $consolidatedItems,
+                    $buyer,
+                    $idempotencyKey,
+                    $scopeKey,
+                    $payloadHash,
+                    $plainGuestToken,
+                ): Order {
+                    $variantIds = array_keys($consolidatedItems);
 
-                // 1. Lock pessimista em ordem determinística (variant_id ASC) como primeira operação da transação
-                $lockedVariants = ProductVariant::withTrashed()
-                    ->whereIn('id', $variantIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
+                    // 1. Lock pessimista em ordem determinística (variant_id ASC) como primeira operação da transação
+                    $lockedVariants = ProductVariant::withTrashed()
+                        ->whereIn('id', $variantIds)
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
 
-                if ($idempotencyKey !== null) {
-                    $existingAfterVariantLock = $this->resolveExistingIdempotentOrder(
-                        $idempotencyKey,
-                        $scopeKey,
-                        $payloadHash,
-                        lockingRead: true
-                    );
-                    if ($existingAfterVariantLock !== null) {
-                        return $existingAfterVariantLock;
+                    if ($idempotencyKey !== null) {
+                        $existingAfterVariantLock = $this->resolveExistingIdempotentOrder(
+                            $idempotencyKey,
+                            $scopeKey,
+                            $payloadHash,
+                            lockingRead: true
+                        );
+                        if ($existingAfterVariantLock !== null) {
+                            return $existingAfterVariantLock;
+                        }
                     }
-                }
 
-                $this->enforcePendingOrdersLimit($buyer, $scopeKey);
+                    $this->enforcePendingOrdersLimit($buyer, $scopeKey);
 
-                if ($lockedVariants->count() !== count($variantIds)) {
-                    throw new OrderDomainException('Uma ou mais variações selecionadas não existem.');
-                }
+                    if ($lockedVariants->count() !== count($variantIds)) {
+                        throw new OrderDomainException('Uma ou mais variações selecionadas não existem.');
+                    }
 
-                $productIds = $lockedVariants->pluck('product_id')->unique()->values()->all();
-                sort($productIds, SORT_NUMERIC);
+                    $productIds = $lockedVariants->pluck('product_id')->unique()->values()->all();
+                    sort($productIds, SORT_NUMERIC);
 
-                // 2. Leitura bloqueante compartilhada (FOR SHARE) em produtos (product_id ASC)
-                $lockedProducts = Product::withTrashed()
-                    ->whereIn('id', $productIds)
-                    ->orderBy('id')
-                    ->sharedLock()
-                    ->get()
-                    ->keyBy('id');
+                    // 2. Leitura bloqueante compartilhada (FOR SHARE) em produtos (product_id ASC)
+                    $lockedProducts = Product::withTrashed()
+                        ->whereIn('id', $productIds)
+                        ->orderBy('id')
+                        ->sharedLock()
+                        ->get()
+                        ->keyBy('id');
 
-                $categoryIds = $lockedProducts->pluck('category_id')->unique()->values()->all();
-                sort($categoryIds, SORT_NUMERIC);
+                    $categoryIds = $lockedProducts->pluck('category_id')->unique()->values()->all();
+                    sort($categoryIds, SORT_NUMERIC);
 
-                // 3. Leitura bloqueante compartilhada (FOR SHARE) em categorias (category_id ASC)
-                $lockedCategories = Category::withTrashed()
-                    ->whereIn('id', $categoryIds)
-                    ->orderBy('id')
-                    ->sharedLock()
-                    ->get()
-                    ->keyBy('id');
+                    // 3. Leitura bloqueante compartilhada (FOR SHARE) em categorias (category_id ASC)
+                    $lockedCategories = Category::withTrashed()
+                        ->whereIn('id', $categoryIds)
+                        ->orderBy('id')
+                        ->sharedLock()
+                        ->get()
+                        ->keyBy('id');
 
-                $subtotalCents = 0;
-                $snapshots = [];
+                    $subtotalCents = 0;
+                    $snapshots = [];
 
-                foreach ($consolidatedItems as $variantId => $itemSpec) {
-                    /** @var ProductVariant $variant */
-                    $variant = $lockedVariants->get($variantId);
-                    $product = $lockedProducts->get($variant->product_id);
-                    $category = $product instanceof Product
-                        ? $lockedCategories->get($product->category_id)
+                    foreach ($consolidatedItems as $variantId => $itemSpec) {
+                        /** @var ProductVariant $variant */
+                        $variant = $lockedVariants->get($variantId);
+                        $product = $lockedProducts->get($variant->product_id);
+                        $category = $product instanceof Product
+                            ? $lockedCategories->get($product->category_id)
+                            : null;
+
+                        if (
+                            ! $variant->is_active
+                            || $variant->trashed()
+                            || ! $product instanceof Product
+                            || ! $product->is_active
+                            || $product->trashed()
+                            || ! $category instanceof Category
+                            || ! $category->is_active
+                            || $category->trashed()
+                        ) {
+                            throw new OrderDomainException(
+                                'Um ou mais itens selecionados não estão mais disponíveis para venda.'
+                            );
+                        }
+
+                        $quantity = $itemSpec['quantity'];
+
+                        if ($variant->stock_quantity < $quantity) {
+                            throw new OrderDomainException(
+                                "Estoque insuficiente para \"{$product->name} ({$variant->label})\". Disponível: {$variant->stock_quantity}."
+                            );
+                        }
+
+                        $livePriceString = $variant->price_override !== null
+                            ? $variant->price_override
+                            : $product->base_price;
+
+                        if ($livePriceString === null) {
+                            throw new OrderDomainException("Preço indisponível para \"{$product->name}\".");
+                        }
+
+                        $unitPriceCents = CartService::decimalToCents($livePriceString);
+
+                        if (
+                            $itemSpec['expected_unit_price_cents'] !== null
+                            && $itemSpec['expected_unit_price_cents'] !== $unitPriceCents
+                        ) {
+                            throw new OrderDomainException(
+                                "O preço de \"{$product->name} ({$variant->label})\" foi alterado. Confirme o valor atualizado antes de concluir."
+                            );
+                        }
+
+                        if (
+                            $unitPriceCents > self::MAX_DECIMAL_10_2_CENTS
+                            || $unitPriceCents > intdiv(PHP_INT_MAX, $quantity)
+                        ) {
+                            throw new OrderDomainException('O valor unitário ou subtotal do item excede o limite permitido.');
+                        }
+
+                        $lineTotalCents = $unitPriceCents * $quantity;
+
+                        if (
+                            $lineTotalCents > self::MAX_DECIMAL_10_2_CENTS
+                            || $subtotalCents > (self::MAX_DECIMAL_10_2_CENTS - $lineTotalCents)
+                        ) {
+                            throw new OrderDomainException(
+                                'O valor total do pedido excede o limite máximo suportado (R$ 99.999.999,99).'
+                            );
+                        }
+
+                        $subtotalCents += $lineTotalCents;
+
+                        $snapshots[] = [
+                            'product_variant_id' => $variant->id,
+                            'product_name' => $product->name,
+                            'variant_label' => $variant->label,
+                            'sku' => $variant->sku,
+                            'unit_price' => CartService::centsToDecimal($unitPriceCents),
+                            'quantity' => $quantity,
+                            'line_total' => CartService::centsToDecimal($lineTotalCents),
+                        ];
+                    }
+
+                    $now = now();
+
+                    // 4. Reserva imediata de estoque (ordem determinística variant_id ASC)
+                    foreach ($consolidatedItems as $variantId => $itemSpec) {
+                        /** @var ProductVariant $variant */
+                        $variant = $lockedVariants->get($variantId);
+                        $remainingStock = $variant->stock_quantity - $itemSpec['quantity'];
+
+                        ProductVariant::withTrashed()
+                            ->whereKey($variantId)
+                            ->update([
+                                'stock_quantity' => $remainingStock,
+                                'updated_at' => $now,
+                            ]);
+                    }
+
+                    $shippingCents = 0;
+                    $totalCents = $subtotalCents + $shippingCents;
+                    $reservationHours = max(1, (int) config('store.orders.reservation_hours', 24));
+                    $guestTokenTtlDays = max(1, (int) config('store.orders.guest_token_ttl_days', 30));
+
+                    $persistedScopeKey = $idempotencyKey !== null || $scopeKey !== 'guest:stateless'
+                        ? $scopeKey
                         : null;
 
-                    if (
-                        ! $variant->is_active
-                        || $variant->trashed()
-                        || ! $product instanceof Product
-                        || ! $product->is_active
-                        || $product->trashed()
-                        || ! $category instanceof Category
-                        || ! $category->is_active
-                        || $category->trashed()
-                    ) {
-                        throw new OrderDomainException(
-                            'Um ou mais itens selecionados não estão mais disponíveis para venda.'
-                        );
-                    }
+                    $order = $this->insertOrderWithUniqueNumber([
+                        'user_id' => $buyer?->id,
+                        'idempotency_scope_key' => $persistedScopeKey,
+                        'idempotency_key' => $idempotencyKey,
+                        'idempotency_payload_hash' => $idempotencyKey !== null ? $payloadHash : null,
+                        'guest_token_hash' => $plainGuestToken !== null ? hash('sha256', $plainGuestToken) : null,
+                        'guest_token_expires_at' => $plainGuestToken !== null ? $now->copy()->addDays($guestTokenTtlDays) : null,
+                        'guest_token_revoked_at' => null,
+                        'customer_name' => $normalizedData['customer_name'],
+                        'customer_email' => $normalizedData['customer_email'],
+                        'customer_phone' => $normalizedData['customer_phone'],
+                        'shipping_zip' => $normalizedData['shipping_zip'],
+                        'shipping_street' => $normalizedData['shipping_street'],
+                        'shipping_number' => $normalizedData['shipping_number'],
+                        'shipping_complement' => $normalizedData['shipping_complement'],
+                        'shipping_neighborhood' => $normalizedData['shipping_neighborhood'],
+                        'shipping_city' => $normalizedData['shipping_city'],
+                        'shipping_state' => $normalizedData['shipping_state'],
+                        'checkout_channel' => CheckoutChannel::WhatsApp,
+                        'status' => OrderStatus::AwaitingWhatsApp,
+                        'subtotal_amount' => CartService::centsToDecimal($subtotalCents),
+                        'shipping_amount' => CartService::centsToDecimal($shippingCents),
+                        'total_amount' => CartService::centsToDecimal($totalCents),
+                        'stock_reserved_at' => $now,
+                        'reserved_until' => $now->copy()->addHours($reservationHours),
+                        'stock_restored_at' => null,
+                        'whatsapp_sent_at' => null,
+                        'paid_at' => null,
+                        'cancelled_at' => null,
+                        'cancellation_reason' => null,
+                        'notes' => $normalizedData['notes'],
+                    ], $now);
 
-                    $quantity = $itemSpec['quantity'];
-
-                    if ($variant->stock_quantity < $quantity) {
-                        throw new OrderDomainException(
-                            "Estoque insuficiente para \"{$product->name} ({$variant->label})\". Disponível: {$variant->stock_quantity}."
-                        );
-                    }
-
-                    $livePriceString = $variant->price_override !== null
-                        ? $variant->price_override
-                        : $product->base_price;
-
-                    if ($livePriceString === null) {
-                        throw new OrderDomainException("Preço indisponível para \"{$product->name}\".");
-                    }
-
-                    $unitPriceCents = CartService::decimalToCents($livePriceString);
-
-                    if (
-                        $itemSpec['expected_unit_price_cents'] !== null
-                        && $itemSpec['expected_unit_price_cents'] !== $unitPriceCents
-                    ) {
-                        throw new OrderDomainException(
-                            "O preço de \"{$product->name} ({$variant->label})\" foi alterado. Confirme o valor atualizado antes de concluir."
-                        );
-                    }
-
-                    if (
-                        $unitPriceCents > self::MAX_DECIMAL_10_2_CENTS
-                        || $unitPriceCents > intdiv(PHP_INT_MAX, $quantity)
-                    ) {
-                        throw new OrderDomainException('O valor unitário ou subtotal do item excede o limite permitido.');
-                    }
-
-                    $lineTotalCents = $unitPriceCents * $quantity;
-
-                    if (
-                        $lineTotalCents > self::MAX_DECIMAL_10_2_CENTS
-                        || $subtotalCents > (self::MAX_DECIMAL_10_2_CENTS - $lineTotalCents)
-                    ) {
-                        throw new OrderDomainException(
-                            'O valor total do pedido excede o limite máximo suportado (R$ 99.999.999,99).'
-                        );
-                    }
-
-                    $subtotalCents += $lineTotalCents;
-
-                    $snapshots[] = [
-                        'product_variant_id' => $variant->id,
-                        'product_name' => $product->name,
-                        'variant_label' => $variant->label,
-                        'sku' => $variant->sku,
-                        'unit_price' => CartService::centsToDecimal($unitPriceCents),
-                        'quantity' => $quantity,
-                        'line_total' => CartService::centsToDecimal($lineTotalCents),
-                    ];
-                }
-
-                $now = now();
-
-                // 4. Reserva imediata de estoque (ordem determinística variant_id ASC)
-                foreach ($consolidatedItems as $variantId => $itemSpec) {
-                    /** @var ProductVariant $variant */
-                    $variant = $lockedVariants->get($variantId);
-                    $remainingStock = $variant->stock_quantity - $itemSpec['quantity'];
-
-                    ProductVariant::withTrashed()
-                        ->whereKey($variantId)
-                        ->update([
-                            'stock_quantity' => $remainingStock,
+                    $rowsToInsert = array_map(
+                        static fn (array $snapshot): array => $snapshot + [
+                            'order_id' => $order->id,
+                            'created_at' => $now,
                             'updated_at' => $now,
-                        ]);
-                }
+                        ],
+                        $snapshots
+                    );
 
-                $shippingCents = 0;
-                $totalCents = $subtotalCents + $shippingCents;
-                $reservationHours = max(1, (int) config('store.orders.reservation_hours', 24));
-                $guestTokenTtlDays = max(1, (int) config('store.orders.guest_token_ttl_days', 30));
+                    OrderItem::query()->insert($rowsToInsert);
 
-                $persistedScopeKey = $idempotencyKey !== null || $scopeKey !== 'guest:stateless'
-                    ? $scopeKey
-                    : null;
-
-                $order = $this->insertOrderWithUniqueNumber([
-                    'user_id' => $buyer?->id,
-                    'idempotency_scope_key' => $persistedScopeKey,
-                    'idempotency_key' => $idempotencyKey,
-                    'idempotency_payload_hash' => $idempotencyKey !== null ? $payloadHash : null,
-                    'guest_token_hash' => $plainGuestToken !== null ? hash('sha256', $plainGuestToken) : null,
-                    'guest_token_expires_at' => $plainGuestToken !== null ? $now->copy()->addDays($guestTokenTtlDays) : null,
-                    'guest_token_revoked_at' => null,
-                    'customer_name' => $normalizedData['customer_name'],
-                    'customer_email' => $normalizedData['customer_email'],
-                    'customer_phone' => $normalizedData['customer_phone'],
-                    'shipping_zip' => $normalizedData['shipping_zip'],
-                    'shipping_street' => $normalizedData['shipping_street'],
-                    'shipping_number' => $normalizedData['shipping_number'],
-                    'shipping_complement' => $normalizedData['shipping_complement'],
-                    'shipping_neighborhood' => $normalizedData['shipping_neighborhood'],
-                    'shipping_city' => $normalizedData['shipping_city'],
-                    'shipping_state' => $normalizedData['shipping_state'],
-                    'checkout_channel' => CheckoutChannel::WhatsApp,
-                    'status' => OrderStatus::AwaitingWhatsApp,
-                    'subtotal_amount' => CartService::centsToDecimal($subtotalCents),
-                    'shipping_amount' => CartService::centsToDecimal($shippingCents),
-                    'total_amount' => CartService::centsToDecimal($totalCents),
-                    'stock_reserved_at' => $now,
-                    'reserved_until' => $now->copy()->addHours($reservationHours),
-                    'stock_restored_at' => null,
-                    'whatsapp_sent_at' => null,
-                    'paid_at' => null,
-                    'cancelled_at' => null,
-                    'cancellation_reason' => null,
-                    'notes' => $normalizedData['notes'],
-                ], $now);
-
-                $rowsToInsert = array_map(
-                    static fn (array $snapshot): array => $snapshot + [
-                        'order_id' => $order->id,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ],
-                    $snapshots
-                );
-
-                OrderItem::query()->insert($rowsToInsert);
-
-                return $order->load('items');
-            }, attempts: 3);
+                    return $order->load('items');
+                }, attempts: 3),
+            );
 
             if ($order->wasRecentlyCreated && $plainGuestToken !== null) {
                 $this->rememberSessionGuestToken($order->id, $plainGuestToken);
                 $order->setPlainGuestToken($plainGuestToken);
             } elseif ($order->user_id === null) {
-                $order->setPlainGuestToken($this->recoverSessionGuestToken($order->id));
+                $order->setPlainGuestToken($this->recoverGuestTokenForOrder($order, $scopeKey, $idempotencyKey));
             }
 
             return $order;
@@ -361,7 +398,9 @@ class OrderService
                 $existingAfterRace = $this->resolveExistingIdempotentOrder($idempotencyKey, $scopeKey, $payloadHash);
                 if ($existingAfterRace !== null) {
                     if ($existingAfterRace->user_id === null) {
-                        $existingAfterRace->setPlainGuestToken($this->recoverSessionGuestToken($existingAfterRace->id));
+                        $existingAfterRace->setPlainGuestToken(
+                            $this->recoverGuestTokenForOrder($existingAfterRace, $scopeKey, $idempotencyKey)
+                        );
                     }
 
                     return $existingAfterRace;
@@ -704,7 +743,7 @@ class OrderService
     /**
      * Consulta segura de pedido visitante exclusivamente por token criptográfico (>= 256 bits).
      */
-    public function findOrderByGuestToken(string $plainToken, ?CarbonInterface $referenceTime = null): ?Order
+    public function findOrderByGuestToken(#[SensitiveParameter] string $plainToken, ?CarbonInterface $referenceTime = null): ?Order
     {
         $normalized = strtolower(trim($plainToken));
 
@@ -752,11 +791,12 @@ class OrderService
 
         $search = isset($filters['q']) ? trim((string) $filters['q']) : '';
         if ($search !== '') {
-            $query->where(function (Builder $builder) use ($search): void {
-                $builder->where('order_number', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('customer_email', 'like', "%{$search}%")
-                    ->orWhere('tracking_code', 'like', "%{$search}%");
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+            $query->where(function (Builder $builder) use ($escaped): void {
+                $builder->where('order_number', 'like', "%{$escaped}%")
+                    ->orWhere('customer_name', 'like', "%{$escaped}%")
+                    ->orWhere('customer_email', 'like', "%{$escaped}%")
+                    ->orWhere('tracking_code', 'like', "%{$escaped}%");
             });
         }
 
@@ -865,7 +905,7 @@ class OrderService
         }
     }
 
-    private function rememberSessionGuestToken(int $orderId, string $plainToken): void
+    private function rememberSessionGuestToken(int $orderId, #[SensitiveParameter] string $plainToken): void
     {
         $session = $this->sessionManager->driver();
         $stored = (array) $session->get(self::GUEST_ORDER_TOKENS_SESSION_KEY, []);
@@ -878,6 +918,97 @@ class OrderService
         $session->put(self::GUEST_ORDER_TOKENS_SESSION_KEY, $stored);
     }
 
+    /**
+     * Recupera o token visitante legítimo para o mesmo comprador em caso de retry ou falha
+     * entre commit do pedido e persistência da sessão, sem rotacionar `guest_token_hash`
+     * e respeitando expiração e revogação explícita.
+     */
+    private function recoverGuestTokenForOrder(
+        Order $order,
+        ?string $scopeKey = null,
+        ?string $idempotencyKey = null,
+    ): ?string {
+        if ($order->user_id !== null || $order->guest_token_hash === null) {
+            return null;
+        }
+
+        if ($order->guest_token_revoked_at !== null) {
+            return null;
+        }
+
+        if ($order->guest_token_expires_at === null || $order->guest_token_expires_at->lte(now())) {
+            return null;
+        }
+
+        $fromSession = $this->recoverSessionGuestToken($order->id);
+        if (is_string($fromSession) && hash_equals($order->guest_token_hash, hash('sha256', $fromSession))) {
+            return $fromSession;
+        }
+
+        if ($idempotencyKey !== null && $scopeKey !== null && $scopeKey !== 'guest:stateless') {
+            $derived = $this->deriveDeterministicGuestToken($scopeKey, $idempotencyKey);
+            if (hash_equals($order->guest_token_hash, hash('sha256', $derived))) {
+                $this->rememberSessionGuestToken($order->id, $derived);
+
+                return $derived;
+            }
+        }
+
+        return null;
+    }
+
+    private function deriveDeterministicGuestToken(string $scopeKey, string $idempotencyKey): string
+    {
+        return hash_hmac(
+            'sha256',
+            "apratas925:guest-order-token:v1|{$scopeKey}|{$idempotencyKey}",
+            $this->encrypter->getKey(),
+        );
+    }
+
+    private function assertRequestedChannelAllowed(mixed $requestedChannel): void
+    {
+        $channelValue = $requestedChannel instanceof CheckoutChannel
+            ? $requestedChannel->value
+            : (is_scalar($requestedChannel) ? trim((string) $requestedChannel) : '');
+
+        if ($channelValue === CheckoutChannel::MercadoPago->value) {
+            if (! (bool) config('store.checkout.mercado_pago_enabled', false)) {
+                throw new OrderDomainException('O pagamento online via Mercado Pago está desativado no momento.');
+            }
+
+            throw new OrderDomainException('Canal Mercado Pago não suportado por createWhatsAppOrder.');
+        }
+
+        if ($channelValue !== CheckoutChannel::WhatsApp->value) {
+            throw new OrderDomainException('Canal de checkout inválido ou indisponível.');
+        }
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function runWithBuyerConcurrencyLock(?User $buyer, string $scopeKey, callable $callback): mixed
+    {
+        if (! $buyer instanceof User && $scopeKey === 'guest:stateless') {
+            return $callback();
+        }
+
+        $actorKey = $buyer instanceof User ? "user:{$buyer->id}" : $scopeKey;
+        $lockName = 'orders:buyer-pending:'.hash('sha256', $actorKey);
+
+        try {
+            return Cache::lock($lockName, 10)->block(10, $callback);
+        } catch (LockTimeoutException) {
+            throw new OrderDomainException(
+                'Já existe uma finalização de pedido em andamento para sua sessão/conta. Aguarde alguns segundos.'
+            );
+        }
+    }
+
     private function enforcePendingOrdersLimit(?User $buyer, string $scopeKey): void
     {
         $maxPending = max(1, (int) config('store.orders.max_pending_per_buyer', 5));
@@ -887,6 +1018,7 @@ class OrderService
         }
 
         $query = Order::query()
+            ->useWritePdo()
             ->whereIn('status', [
                 OrderStatus::AwaitingWhatsApp->value,
                 OrderStatus::PendingPayment->value,

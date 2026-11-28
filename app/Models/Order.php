@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CheckoutChannel;
 use App\Enums\OrderStatus;
+use App\Exceptions\Orders\OrderDomainException;
 use Carbon\CarbonInterface;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use SensitiveParameter;
 
 class Order extends Model
 {
@@ -83,7 +85,14 @@ class Order extends Model
         ];
     }
 
-    public function setPlainGuestToken(?string $token): self
+    protected static function booted(): void
+    {
+        static::deleting(function (): void {
+            throw new OrderDomainException('Pedidos não podem ser excluídos fisicamente.');
+        });
+    }
+
+    public function setPlainGuestToken(#[SensitiveParameter] ?string $token): self
     {
         $this->transientPlainGuestToken = $token;
 

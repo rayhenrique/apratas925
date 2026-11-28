@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesScalarInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class CategoryIndexRequest extends FormRequest
 {
+    use NormalizesScalarInput;
+
     public function authorize(): bool
     {
         return $this->user()?->isAdmin() === true;
@@ -15,10 +18,10 @@ class CategoryIndexRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'q' => is_scalar($this->input('q')) ? trim((string) $this->input('q')) : null,
-            'status' => is_scalar($this->input('status')) ? trim((string) $this->input('status')) : null,
-            'trashed' => is_scalar($this->input('trashed')) ? trim((string) $this->input('trashed')) : null,
-            'ordenar' => is_scalar($this->input('ordenar')) ? trim((string) $this->input('ordenar')) : null,
+            'q' => $this->trimScalarOrKeepNonScalar('q', null),
+            'status' => $this->trimScalarOrKeepNonScalar('status', null),
+            'trashed' => $this->trimScalarOrKeepNonScalar('trashed', null),
+            'ordenar' => $this->trimScalarOrKeepNonScalar('ordenar', null),
         ]);
     }
 
