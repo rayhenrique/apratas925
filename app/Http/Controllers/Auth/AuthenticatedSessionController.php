@@ -46,24 +46,65 @@ class AuthenticatedSessionController extends Controller
 
         $intended = $request->session()->pull('url.intended');
 
-        if (! is_string($intended) || $intended === '' || str_starts_with($intended, '//')) {
+        if (! is_string($intended) || $intended === '') {
+            return $default;
+        }
+
+        // Rejeita caracteres de controle, barras invertidas e prefixos protocol-relative (//)
+        if (preg_match('/[\x00-\x1F\x7F\\\\]/', $intended) === 1 || str_starts_with($intended, '//')) {
             return $default;
         }
 
         $parsed = parse_url($intended);
-        if ($parsed === false) {
+        if ($parsed === false || isset($parsed['user']) || isset($parsed['pass'])) {
             return $default;
         }
 
-        if (isset($parsed['host']) && strcasecmp($parsed['host'], $request->getHost()) !== 0) {
+        if (isset($parsed['scheme']) || isset($parsed['host']) || isset($parsed['port'])) {
+            $scheme = isset($parsed['scheme']) ? strtolower($parsed['scheme']) : '';
+            $host = isset($parsed['host']) ? strtolower($parsed['host']) : '';
+
+            if (! in_array($scheme, ['http', 'https'], true) || $scheme !== strtolower($request->getScheme())) {
+                return $default;
+            }
+
+            if ($host === '' || $host !== strtolower($request->getHost())) {
+                return $default;
+            }
+
+            $intendedPort = isset($parsed['port'])
+                ? (int) $parsed['port']
+                : ($scheme === 'https' ? 443 : 80);
+
+            if ($intendedPort !== (int) $request->getPort()) {
+                return $default;
+            }
+        } elseif (! str_starts_with($intended, '/')) {
             return $default;
         }
 
         $path = $parsed['path'] ?? '/';
-        if (! $user->isAdmin() && ($path === '/admin' || str_starts_with($path, '/admin/'))) {
+        if (! str_starts_with($path, '/')) {
             return $default;
         }
 
-        return $intended;
+        $decodedPath = strtolower(rawurldecode($path));
+        if (str_contains($decodedPath, '..') || str_contains($decodedPath, '\\')) {
+            return $default;
+        }
+
+        if (! $user->isAdmin() && ($decodedPath === '/admin' || str_starts_with($decodedPath, '/admin/'))) {
+            return $default;
+        }
+
+        $normalized = $path;
+        if (isset($parsed['query']) && $parsed['query'] !== '') {
+            $normalized .= '?'.$parsed['query'];
+        }
+        if (isset($parsed['fragment']) && $parsed['fragment'] !== '') {
+            $normalized .= '#'.$parsed['fragment'];
+        }
+
+        return $normalized;
     }
 }

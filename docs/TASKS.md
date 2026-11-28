@@ -16,12 +16,19 @@
   - [x] Criar `OrderPolicy` para restringir visualização de pedidos ao dono autenticado ou ao admin (bloqueando pedidos visitantes sem `user_id` para clientes).
 
 - [ ] **Fase 4: Form Requests, Services e Controllers**
-  - [ ] Criar `FormRequest`s para categorias, produtos, variações, checkout, atualização de pedidos e configurações da loja.
-  - [ ] Criar `CartService` (adicionar, atualizar, remover, validar estoque e aplicar frete grátis `0.00`).
-  - [ ] Criar `OrderService` com `DB::transaction` para criar pedidos, validar/baixar ou restaurar estoque e gerar `order_number` único.
-  - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (etapa VPS: PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
-  - [ ] Criar `WhatsAppCheckoutService` para formatar a mensagem com itens, numerações, endereço e gerar o link `https://wa.me/...`.
-  - [ ] Criar controllers enxutos para home (`$categories`, `$featuredProducts`, `$storeSettings`), catálogo com busca (`GET /produtos?q=...`), carrinho, checkout, área do cliente e painel admin.
+  - [x] **Fase 4A — Catálogo, Busca e Carrinho**
+    - [x] Endurecer `resolveSafeRedirect()` em `AuthenticatedSessionController` (mesma origem HTTP/HTTPS, porta/esquema, bloqueio de barras invertidas, userinfo e destinos admin para não-admins).
+    - [x] Criar `ProductCatalogRequest`, `HomeController` (`$categories`, `$featuredProducts`, `$storeSettings`, `$cartSummary`) e `ProductController` (`GET /produtos?q=...` paginado, filtros, ordenação determinística, detalhe por `slug`, exibição de ativos esgotados e prevenção de N+1).
+    - [x] Criar `CartService` em sessão (centavos inteiros, frete `0.00`, validação nos 3 níveis e estoque acumulado, preservação de `price_override = 0.00`, avisos explícitos sem remoção silenciosa e lock contra concorrência), `CartController`, `AddCartItemRequest`, `UpdateCartItemRequest`, rate limiter `cart-mutations` e views mínimas.
+  - [ ] **Fase 4B — Pedidos, Reserva/Estorno e Estoque**
+    - [ ] Definir e implementar `OrderService` com `DB::transaction`, `lockForUpdate()`, geração segura de `order_number`, reserva/baixa e restauração transacional/idempotente de estoque.
+  - [ ] **Fase 4C — Checkout WhatsApp e Consulta por Token**
+    - [ ] Criar `CheckoutRequest`, `WhatsAppCheckoutService` (link `https://wa.me/...` usando `store_settings`), proteção anti-spam/duplicidade e consulta segura de pedido visitante por token individual.
+    - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (etapa VPS: PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
+  - [ ] **Fase 4D — Back-End Administrativo**
+    - [ ] Criar `FormRequest`s e controllers enxutos do painel admin para categorias, produtos, imagens, variações/estoque, atualização de pedidos/rastreio e `store_settings`.
+  - [ ] **Fase 4E — Auditoria e Hardening da Fase 4**
+    - [ ] Revisar fluxos completos de serviços, concorrência, autorização, N+1 e integridade transacional da Fase 4.
 
 - [ ] **Fase 5: Views Blade, Design Editorial Mobile-First, Alpine.js e GSAP**
   - [ ] Instalar `gsap` via npm (`npm install gsap`) e configurar `resources/js/app.js` / `resources/js/animations.js` com `ScrollTrigger` e respeito a `prefers-reduced-motion`.

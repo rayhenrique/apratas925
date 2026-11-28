@@ -6,11 +6,31 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+Route::get('/', HomeController::class)->name('home');
+
+Route::get('/produtos', [ProductController::class, 'index'])->name('products.index');
+Route::get('/produtos/{slug}', [ProductController::class, 'show'])->name('products.show');
+
+Route::get('/carrinho', [CartController::class, 'index'])->name('cart.index');
+Route::post('/carrinho/itens', [CartController::class, 'store'])
+    ->middleware('throttle:cart-mutations')
+    ->name('cart.items.store');
+Route::patch('/carrinho/itens/{variantId}', [CartController::class, 'update'])
+    ->whereNumber('variantId')
+    ->middleware('throttle:cart-mutations')
+    ->name('cart.items.update');
+Route::delete('/carrinho/itens/{variantId}', [CartController::class, 'destroy'])
+    ->whereNumber('variantId')
+    ->middleware('throttle:cart-mutations')
+    ->name('cart.items.destroy');
+Route::delete('/carrinho', [CartController::class, 'clear'])
+    ->middleware('throttle:cart-mutations')
+    ->name('cart.clear');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');

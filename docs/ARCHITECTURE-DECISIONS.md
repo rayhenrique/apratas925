@@ -60,6 +60,12 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - Registrar o alias de middleware `'admin' => EnsureUserIsAdmin::class` em `bootstrap/app.php` e a `OrderPolicy` em `AppServiceProvider`, exigindo proprietário autenticado (`user_id === user->id`) ou administrador; pedidos visitantes (`user_id === null`) retornam `false` na policy de proprietário até a implementação da consulta por token na Fase 4.
   - Impedir enumeração de contas na recuperação de senha retornando resposta idêntica para e-mails existentes e inexistentes, operando localmente com `MAIL_MAILER=log` (SMTP real postergado para a VPS).
 
+### AD-12 — Hardening de Redirect, Catálogo Público e `CartService` (Fase 4A)
+- **Decisão:**
+  - Restringir `AuthenticatedSessionController::resolveSafeRedirect()` estritamente à mesma origem (`http`/`https`, host e porta exatos), rejeitando barras invertidas, userinfo, caracteres de controle, prefixos `//` e caminhos `/admin` para não-administradores, normalizando o retorno para caminho relativo.
+  - Exibir produtos ativos em categorias ativas mesmo quando esgotados no catálogo/detalhe, sinalizando indisponibilidade sem ocultar o item nem permitir compra sem estoque.
+  - Implementar `CartService` sobre sessão do servidor usando exclusivamente aritmética em centavos inteiros (zero `float`), preservando `price_override = '0.00'`, frete fixo `0.00`, feedback explícito para alterações de preço/estoque/disponibilidade sem remoções silenciosas e exclusão mútua por sessão via `Cache::lock` (sem reservar nem baixar estoque no banco na Fase 4A).
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)

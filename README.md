@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
 
-> **Estado atual do projeto:** Fases 1, 2 e 3 concluídas (setup base, isolamento de bancos/usuários MySQL, models/enums/factories, autenticação nativa via sessão/Blade, middleware `admin` e `OrderPolicy`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log` (SMTP real na VPS).
+> **Estado atual do projeto:** Fases 1, 2, 3 e **4A** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa via sessão/Blade, `OrderPolicy`, catálogo/busca paginada e `CartService` em sessão). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 
@@ -95,8 +95,9 @@ Acesse no navegador: `http://127.0.0.1:8000`
 
 ---
 
-## Rotas de Autenticação e Áreas Protegidas (Fase 3)
+## Rotas de Catálogo, Carrinho e Autenticação (Fases 3 e 4A)
 
+- **Catálogo e Carrinho:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
 - **Públicas (`guest`):** `/login`, `/cadastro`, `/esqueci-minha-senha`, `/redefinir-senha/{token}`
 - **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)
 - **Administrativas (`auth` + `admin`):** `/admin` (`EnsureUserIsAdmin`)

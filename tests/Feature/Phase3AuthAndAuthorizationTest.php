@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -69,21 +70,42 @@ class Phase3AuthAndAuthorizationTest extends TestCase
             'password' => Hash::make('Prata925!Redirect'),
         ]);
 
-        $this->withSession(['url.intended' => 'http://127.0.0.1:8000/admin'])
-            ->post(route('login.store'), [
+        $maliciousTargets = [
+            'http://127.0.0.1:8000/admin',
+            'http://127.0.0.1:8000/ADMIN/painel',
+            '/%61dmin',
+            'https://evil.example.com/phish',
+            'http://127.0.0.1:9000/minha-conta/pedidos',
+            'https://127.0.0.1:8000/minha-conta/pedidos',
+            'http://127.0.0.1:8000@evil.example.com/minha-conta/pedidos',
+            'javascript:alert(1)',
+            'data:text/html,<h1>x</h1>',
+            'ftp://127.0.0.1:8000/minha-conta/pedidos',
+            '//evil.example.com',
+            '///evil.example.com',
+            '/\\evil.example.com',
+            '\\\\evil.example.com\\share',
+            "http://127.0.0.1:8000/minha-conta/pedidos\nLocation: https://evil.example.com",
+        ];
+
+        foreach ($maliciousTargets as $target) {
+            $this->withSession(['url.intended' => $target])
+                ->post('http://127.0.0.1:8000/login', [
+                    'email' => $customer->email,
+                    'password' => 'Prata925!Redirect',
+                ])
+                ->assertRedirect(route('account.orders.index'));
+
+            $this->post(route('logout'));
+        }
+
+        // Destino válido da mesma origem é aceito com normalização segura
+        $this->withSession(['url.intended' => 'http://127.0.0.1:8000/produtos?q=anel'])
+            ->post('http://127.0.0.1:8000/login', [
                 'email' => $customer->email,
                 'password' => 'Prata925!Redirect',
             ])
-            ->assertRedirect(route('account.orders.index'));
-
-        $this->post(route('logout'));
-
-        $this->withSession(['url.intended' => 'https://evil.example.com/phish'])
-            ->post(route('login.store'), [
-                'email' => $customer->email,
-                'password' => 'Prata925!Redirect',
-            ])
-            ->assertRedirect(route('account.orders.index'));
+            ->assertRedirect('/produtos?q=anel');
     }
 
     public function test_invalid_login_fails_with_generic_error_and_triggers_rate_limiting(): void
@@ -227,7 +249,7 @@ class Phase3AuthAndAuthorizationTest extends TestCase
 
         $this->assertSame('array', config('mail.default'));
         $this->assertArrayHasKey('log', config('mail.mailers'));
-        $this->assertTrue(Password::broker()->getRepository() !== null);
+        $this->assertInstanceOf(PasswordBroker::class, Password::broker());
     }
 
     public function test_route_rate_limiting_blocks_excessive_register_and_password_reset_requests(): void
