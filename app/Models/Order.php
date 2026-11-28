@@ -17,6 +17,8 @@ class Order extends Model
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
 
+    private ?string $transientPlainGuestToken = null;
+
     /**
      * @var list<string>
      */
@@ -48,6 +50,16 @@ class Order extends Model
     ];
 
     /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'idempotency_scope_key',
+        'idempotency_key',
+        'idempotency_payload_hash',
+        'guest_token_hash',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -59,6 +71,8 @@ class Order extends Model
             'subtotal_amount' => 'decimal:2',
             'shipping_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
+            'guest_token_expires_at' => 'datetime',
+            'guest_token_revoked_at' => 'datetime',
             'stock_reserved_at' => 'datetime',
             'reserved_until' => 'datetime',
             'stock_restored_at' => 'datetime',
@@ -66,6 +80,31 @@ class Order extends Model
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    public function setPlainGuestToken(?string $token): self
+    {
+        $this->transientPlainGuestToken = $token;
+
+        return $this;
+    }
+
+    public function plainGuestToken(): ?string
+    {
+        return $this->transientPlainGuestToken;
+    }
+
+    /**
+     * Evita exposição acidental de tokens transitórios em dumps/logs de exceção.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        $info = (array) $this;
+        unset($info["\0".self::class."\0transientPlainGuestToken"]);
+
+        return $info;
     }
 
     /**

@@ -249,6 +249,62 @@ class CartService
         return $this->withSessionLock($callback);
     }
 
+    /**
+     * Gera um hash determinístico SHA-256 do resumo atual de itens e preços do carrinho,
+     * usado para vincular a confirmação explícita de valores no checkout.
+     *
+     * @param  array<string, mixed>|null  $summary
+     */
+    public function computePriceSnapshotHash(?array $summary = null): string
+    {
+        $resolved = $summary ?? $this->summary();
+        $canonicalItems = [];
+
+        foreach ($resolved['items'] ?? [] as $item) {
+            if (! ($item['is_available'] ?? false)) {
+                continue;
+            }
+
+            $canonicalItems[(int) $item['variant_id']] = [
+                'variant_id' => (int) $item['variant_id'],
+                'quantity' => (int) $item['quantity'],
+                'unit_price_cents' => (int) $item['unit_price_cents'],
+            ];
+        }
+
+        ksort($canonicalItems, SORT_NUMERIC);
+
+        $payload = [
+            'items' => array_values($canonicalItems),
+            'subtotal_cents' => (int) ($resolved['subtotal_cents'] ?? 0),
+            'shipping_cents' => (int) ($resolved['shipping_cents'] ?? 0),
+            'total_cents' => (int) ($resolved['total_cents'] ?? 0),
+        ];
+
+        return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Limpa o carrinho somente se o estado atual ainda corresponder ao snapshot confirmado,
+     * impedindo apagar itens adicionados em uma compra posterior durante replays.
+     */
+    public function clearIfMatchesSnapshot(string $expectedSnapshotHash): void
+    {
+        $this->withSessionLock(function () use ($expectedSnapshotHash): void {
+            $rawItems = $this->readRawSessionItems();
+
+            if ($rawItems === []) {
+                return;
+            }
+
+            $currentHash = $this->computePriceSnapshotHash($this->buildSummary($rawItems));
+
+            if (hash_equals($expectedSnapshotHash, $currentHash)) {
+                $this->sessionManager->driver()->forget(self::SESSION_KEY);
+            }
+        });
+    }
+
     public static function decimalToCents(string $amount): int
     {
         $normalized = trim($amount);

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Account;
 
+use App\Enums\OrderStatus;
+use App\Exceptions\Orders\WhatsAppCheckoutException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\WhatsAppCheckoutService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -23,12 +26,27 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(Order $order): View
+    public function show(Order $order, WhatsAppCheckoutService $whatsAppCheckoutService): View
     {
         $this->authorize('view', $order);
 
+        $order->load('items');
+
+        $whatsappUrl = null;
+        $whatsappError = null;
+
+        if ($order->status === OrderStatus::AwaitingWhatsApp) {
+            try {
+                $whatsappUrl = $whatsAppCheckoutService->buildCheckoutUrl($order);
+            } catch (WhatsAppCheckoutException $exception) {
+                $whatsappError = $exception->getMessage();
+            }
+        }
+
         return view('account.orders.show', [
-            'order' => $order->load('items'),
+            'order' => $order,
+            'whatsappUrl' => $whatsappUrl,
+            'whatsappError' => $whatsappError,
         ]);
     }
 }

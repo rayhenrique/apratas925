@@ -24,13 +24,16 @@
     - [x] Aplicar Session Blocking nativo (`->block()`) nas mutações do carrinho complementado por lock reentrante no `CartService`.
     - [x] Criar migration incremental em `orders` (`idempotency_*`, `stock_reserved_at`, `reserved_until`, `stock_restored_at`, `cancelled_at`, `cancellation_reason`), comando `orders:expire-reservations` agendado a cada minuto e bloqueio de `forceDelete` com reservas pendentes.
     - [x] Implementar `OrderService` com `DB::transaction`, locks determinísticos (`FOR UPDATE` em variações e `FOR SHARE` em produtos/categorias), `order_number` único sem `MAX(id)+1`, idempotência vinculada ao comprador, reserva imediata (`ORDER_RESERVATION_HOURS=24`) e restauração única em cancelamentos/expirações, validado com concorrência real multiprocesso.
-  - [ ] **Fase 4C — Checkout WhatsApp e Consulta por Token**
-    - [ ] Criar `CheckoutRequest`, `WhatsAppCheckoutService` (link `https://wa.me/...` usando `store_settings`), proteção anti-spam/duplicidade e consulta segura de pedido visitante por token individual.
-    - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (etapa VPS: PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
+  - [x] **Fase 4C — Checkout WhatsApp e Consulta por Token**
+    - [x] Aplicar correções 4B em `OrderService` (replay idempotente pós-limpeza de carrinho com escopo persistente em sessão, bloqueio de confirmação de reserva vencida persistindo expiração sem rollback e alinhamento de locks/retries).
+    - [x] Implementar `CheckoutRequest`, `CheckoutController` (confirmação explícita de snapshot de preços, `checkout_key` de 256 bits, Session Blocking, rate limiting e limites de unidades/pedidos pendentes) e `WhatsAppCheckoutService` (snapshots persistidos, `store_settings`, minimização de PII na URL `wa.me` e bloqueio de placeholders em produção).
+    - [x] Implementar consulta segura de pedidos visitantes por token de 256 bits (`guest_token_hash` SHA-256, expiração configurável, revogação, `GuestOrderController` e headers `no-store` / `no-referrer`).
   - [ ] **Fase 4D — Back-End Administrativo**
     - [ ] Criar `FormRequest`s e controllers enxutos do painel admin para categorias, produtos, imagens, variações/estoque, atualização de pedidos/rastreio e `store_settings`.
   - [ ] **Fase 4E — Auditoria e Hardening da Fase 4**
     - [ ] Revisar fluxos completos de serviços, concorrência, autorização, N+1 e integridade transacional da Fase 4.
+  - [ ] **Etapa Futura VPS — Mercado Pago**
+    - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
 
 - [ ] **Fase 5: Views Blade, Design Editorial Mobile-First, Alpine.js e GSAP**
   - [ ] Instalar `gsap` via npm (`npm install gsap`) e configurar `resources/js/app.js` / `resources/js/animations.js` com `ScrollTrigger` e respeito a `prefers-reduced-motion`.

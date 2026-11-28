@@ -47,18 +47,16 @@ class ProductVariant extends Model
     protected static function booted(): void
     {
         static::forceDeleting(function (ProductVariant $variant): void {
-            $hasPendingReservation = OrderItem::query()
-                ->where('product_variant_id', $variant->id)
-                ->whereHas('order', function (Builder $orderQuery): void {
-                    $orderQuery
-                        ->whereIn('status', [
-                            OrderStatus::AwaitingWhatsApp->value,
-                            OrderStatus::PendingPayment->value,
-                        ])
-                        ->whereNotNull('stock_reserved_at')
-                        ->whereNull('stock_restored_at');
-                })
-                ->lockForUpdate()
+            $hasPendingReservation = Order::query()
+                ->whereIn('status', [
+                    OrderStatus::AwaitingWhatsApp->value,
+                    OrderStatus::PendingPayment->value,
+                ])
+                ->whereNotNull('stock_reserved_at')
+                ->whereNull('stock_restored_at')
+                ->whereHas('items', fn (Builder $itemQuery): Builder => $itemQuery->where('product_variant_id', $variant->id))
+                ->orderBy('id')
+                ->sharedLock()
                 ->exists();
 
             if ($hasPendingReservation) {

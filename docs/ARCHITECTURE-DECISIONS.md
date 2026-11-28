@@ -76,6 +76,13 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - Confirmar pagamento sem nova baixa; cancelar ou expirar pedidos pendentes restaura o estoque exatamente uma vez (`stock_restored_at`), inclusive para variações `SoftDeletes`, bloqueando `forceDelete` em produtos/variações com reservas ativas e impedindo reabertura de pedidos `cancelled` ou cancelamento automático de `paid`/`shipped`/`delivered`.
   - Executar expiração em lotes a cada minuto via `orders:expire-reservations` com `withoutOverlapping` e `Cache::lock`.
 
+### AD-14 — Contratos de Checkout, Privacidade no `wa.me` e Token Visitante de 256 Bits (Fase 4C)
+- **Decisão:**
+  - **Correções 4B:** vincular o escopo de visitante a um token persistente em sessão (`checkout.buyer_scope_token`), permitindo replay idempotente pós-limpeza de carrinho sem apagar itens de compras posteriores; em `confirmPayment()`, verificar `reserved_until <= now()` independentemente do scheduler e persistir a expiração/restauração em transação commitada antes de lançar `InvalidOrderTransitionException` (evitando rollback indevido).
+  - **Checkout HTTP:** `GET /checkout` emite `checkout_key` (256 bits) e `price_snapshot_hash` vinculados à sessão/usuário; `POST /checkout` exige confirmação explícita (`confirm_prices`), valida telefone brasileiro, CEP e UF em `CheckoutRequest`, ignora campos privilegiados/monetários do cliente, aplica Session Blocking (`->block`), rate limiting (`checkout-submissions`) e limites de unidades (`ORDER_MAX_UNITS`) e pedidos pendentes por comprador (`ORDER_MAX_PENDING_PER_BUYER`), limpando o carrinho somente após commit bem-sucedido via `clearIfMatchesSnapshot()`.
+  - **Privacidade no `WhatsAppCheckoutService`:** montar `https://wa.me/` exclusivamente a partir de snapshots persistidos (`orders`/`order_items`) e `StoreSetting` validado (bloqueando placeholders em `production`), **minimizando PII na URL** (apenas código do pedido, primeiro nome + `Cidade/UF`, itens, quantidades e valores; e-mail, telefone, CEP, logradouro e notas internas permanecem restritos ao banco/painel admin). Abrir o link não marca envio nem pagamento.
+  - **Consulta de Pedidos e Cabeçalhos de Privacidade:** clientes autenticados usam `OrderPolicy`; visitantes acessam `/pedidos/acompanhar/{token}` mediante token aleatório de 256 bits (`random_bytes(32)`), persistido apenas como SHA-256 (`guest_token_hash` `UNIQUE`), com expiração configurável (`ORDER_GUEST_TOKEN_TTL_DAYS=30`), revogação explícita e recuperação segura em retries da mesma sessão sem rotacionar o hash. Todas as páginas sensíveis enviam `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` e `Referrer-Policy: no-referrer` (`SensitivePageHeaders` + handler de exceções), ocultando notas internas e PII desnecessária.
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
@@ -89,9 +96,7 @@ Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_E
 
 ---
 
-## 3. Pendências de Decisão para as Próximas Fases
+## 3. Pendências para as Próximas Subfases
 
-Permanecem pendentes para a **Fase 4C**:
-
-1. **Consulta segura de pedidos visitantes por token individual:** mecanismo criptográfico não enumerável para consulta de pedidos com `user_id = null` sem expor dados de terceiros.
-2. **Proteção contra abuso e spam no checkout WhatsApp:** rate limiting dedicado, validação de `CheckoutRequest` e sanitização estrita da mensagem/URL `https://wa.me/...` no `WhatsAppCheckoutService`.
+- **Fase 4D:** CRUD administrativo (`FormRequest`s, Policies/autorização admin e Controllers magros para categorias, produtos, imagens, variações/estoque, gestão de pedidos/status/rastreio e `store_settings`).
+- **Fase 4E:** Auditoria integrada de segurança, permissões, N+1 e integridade transacional de toda a Fase 4 antes da Fase 5.

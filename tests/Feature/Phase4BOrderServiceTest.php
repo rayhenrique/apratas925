@@ -135,11 +135,52 @@ class Phase4BOrderServiceTest extends TestCase
 
         // Comprador confirma os novos preços -> pedido é criado com R$ 240,00 e carrinho limpo
         $cartService->acknowledgeCurrentPrices();
-        $order = $orderService->createWhatsAppOrderFromCart($cartService, $this->sampleCustomerPayload());
+        $payloadWithIdempotency = $this->sampleCustomerPayload([
+            'idempotency_key' => 'idem-from-cart-replay-01',
+        ]);
+        $order = $orderService->createWhatsAppOrderFromCart($cartService, $payloadWithIdempotency);
 
         $this->assertSame('240.00', $order->total_amount);
         $this->assertSame(2, $variant->fresh()->stock_quantity);
         $this->assertSame(0, $cartService->summary()['items_count']);
+
+        // Replay idempotente APÓS limpeza do carrinho (e mesmo após adicionar item de nova compra!)
+        $cartService->add($variant->id, 1);
+        $replayed = $orderService->createWhatsAppOrderFromCart($cartService, $payloadWithIdempotency);
+
+        $this->assertSame($order->id, $replayed->id);
+        $this->assertSame(2, $variant->fresh()->stock_quantity);
+        $this->assertSame(1, $cartService->summary()['items_count']);
+    }
+
+    public function test_confirm_payment_blocks_overdue_reservation_without_scheduler_and_persists_expiration_without_rollback(): void
+    {
+        $variant = ProductVariant::factory()->create(['stock_quantity' => 3]);
+        $orderService = app(OrderService::class);
+
+        $order = $orderService->createWhatsAppOrder($this->sampleCustomerPayload([
+            'items' => [['variant_id' => $variant->id, 'quantity' => 2]],
+        ]));
+        $this->assertSame(1, $variant->fresh()->stock_quantity);
+
+        // Reserva venceu, mas o scheduler ainda não rodou
+        Order::query()->whereKey($order->id)->update([
+            'reserved_until' => now()->subSecond(),
+        ]);
+
+        try {
+            $orderService->confirmPayment($order);
+            $this->fail('Não deve confirmar reserva vencida.');
+        } catch (InvalidOrderTransitionException $e) {
+            $this->assertStringContainsString('venceu', $e->getMessage());
+        }
+
+        // Expiração e restauração de estoque foram persistidas (sem rollback indevido!)
+        $expiredOrder = $order->fresh();
+        $this->assertSame(OrderStatus::Cancelled, $expiredOrder->status);
+        $this->assertNotNull($expiredOrder->stock_restored_at);
+        $this->assertStringContainsString('Reserva expirada automaticamente', (string) $expiredOrder->cancellation_reason);
+        $this->assertSame(3, $variant->fresh()->stock_quantity);
     }
 
     public function test_prevents_decimal_10_2_overflow_and_rolls_back_completely_on_any_item_failure(): void

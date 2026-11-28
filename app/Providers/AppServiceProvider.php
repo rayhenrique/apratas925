@@ -51,6 +51,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth-register', fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('auth-password-reset', fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('cart-mutations', fn (Request $request): Limit => Limit::perMinute(60)->by((string) ($request->user()?->id ?? $request->ip())));
+        RateLimiter::for('checkout-submissions', function (Request $request): array {
+            $actorKey = $request->user()?->id !== null
+                ? 'user:'.$request->user()->id
+                : 'session:'.($request->hasSession() ? $request->session()->getId() : $request->ip());
+
+            return [
+                Limit::perMinute(8)->by('checkout-actor:'.$actorKey),
+                Limit::perMinute(15)->by('checkout-ip:'.$request->ip()),
+            ];
+        });
+        RateLimiter::for('guest-order-lookup', fn (Request $request): Limit => Limit::perMinute(30)->by($request->ip()));
 
         DB::prohibitDestructiveCommands($this->app->environment('production'));
 

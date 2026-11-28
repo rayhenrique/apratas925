@@ -56,18 +56,16 @@ class Product extends Model
                 return;
             }
 
-            $hasPendingReservation = OrderItem::query()
-                ->whereIn('product_variant_id', $variantIds)
-                ->whereHas('order', function (Builder $orderQuery): void {
-                    $orderQuery
-                        ->whereIn('status', [
-                            OrderStatus::AwaitingWhatsApp->value,
-                            OrderStatus::PendingPayment->value,
-                        ])
-                        ->whereNotNull('stock_reserved_at')
-                        ->whereNull('stock_restored_at');
-                })
-                ->lockForUpdate()
+            $hasPendingReservation = Order::query()
+                ->whereIn('status', [
+                    OrderStatus::AwaitingWhatsApp->value,
+                    OrderStatus::PendingPayment->value,
+                ])
+                ->whereNotNull('stock_reserved_at')
+                ->whereNull('stock_restored_at')
+                ->whereHas('items', fn (Builder $itemQuery): Builder => $itemQuery->whereIn('product_variant_id', $variantIds))
+                ->orderBy('id')
+                ->sharedLock()
                 ->exists();
 
             if ($hasPendingReservation) {

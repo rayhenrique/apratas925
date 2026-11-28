@@ -14,8 +14,10 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Session\SessionManager;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 class OrderService
@@ -27,13 +29,59 @@ class OrderService
 
     private const ORDER_NUMBER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+    private const CART_IDEMPOTENCY_SNAPSHOTS_KEY = 'cart.idempotency_snapshots';
+
+    private const GUEST_ORDER_TOKENS_SESSION_KEY = 'checkout.guest_tokens';
+
+    private const BUYER_SCOPE_TOKEN_SESSION_KEY = 'checkout.buyer_scope_token';
+
     public function __construct(
         private readonly SessionManager $sessionManager,
     ) {}
 
     /**
-     * Cria um pedido pelo canal WhatsApp com reserva imediata de estoque, snapshots imutáveis
-     * e idempotência vinculada ao contexto do comprador.
+     * Verifica se já existe um pedido commitado para a `idempotency_key` informada,
+     * validando escopo do comprador e hash do payload original (útil em replays pós-limpeza de carrinho).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function findExistingReplayOrder(
+        array $payload,
+        ?User $buyer = null,
+        ?string $buyerSessionId = null,
+    ): ?Order {
+        $normalizedData = $this->normalizeAndValidateOrderPayload($payload);
+        $idempotencyKey = $normalizedData['idempotency_key'];
+
+        if ($idempotencyKey === null) {
+            return null;
+        }
+
+        $consolidatedItems = $this->consolidateAndValidateItems(
+            $payload['items'] ?? [],
+            (bool) ($payload['require_price_confirmation'] ?? false)
+        );
+
+        $scopeKey = $this->resolveBuyerScopeKey(
+            $buyer,
+            $buyerSessionId,
+            $normalizedData['buyer_context'],
+            true
+        );
+        $payloadHash = $this->computeIdempotencyPayloadHash($normalizedData, $consolidatedItems);
+
+        $existing = $this->resolveExistingIdempotentOrder($idempotencyKey, $scopeKey, $payloadHash);
+
+        if ($existing instanceof Order && $existing->user_id === null) {
+            $existing->setPlainGuestToken($this->recoverSessionGuestToken($existing->id));
+        }
+
+        return $existing;
+    }
+
+    /**
+     * Cria um pedido pelo canal WhatsApp com reserva imediata de estoque, snapshots imutáveis,
+     * token visitante (>= 256 bits) e idempotência vinculada ao contexto do comprador.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -48,6 +96,18 @@ class OrderService
             (bool) ($payload['require_price_confirmation'] ?? false)
         );
 
+        $maxDistinct = max(1, (int) config('store.orders.max_distinct_items_per_order', 25));
+        $maxUnits = max(1, (int) config('store.orders.max_units_per_order', 50));
+
+        if (count($consolidatedItems) > $maxDistinct) {
+            throw new OrderDomainException("Limite máximo de {$maxDistinct} itens distintos por pedido excedido.");
+        }
+
+        $totalRequestedUnits = array_sum(array_column($consolidatedItems, 'quantity'));
+        if ($totalRequestedUnits > $maxUnits) {
+            throw new OrderDomainException("Limite máximo de {$maxUnits} unidades por pedido excedido.");
+        }
+
         $idempotencyKey = $normalizedData['idempotency_key'];
         $scopeKey = $this->resolveBuyerScopeKey(
             $buyer,
@@ -60,23 +120,29 @@ class OrderService
         if ($idempotencyKey !== null) {
             $existing = $this->resolveExistingIdempotentOrder($idempotencyKey, $scopeKey, $payloadHash);
             if ($existing !== null) {
+                if ($existing->user_id === null) {
+                    $existing->setPlainGuestToken($this->recoverSessionGuestToken($existing->id));
+                }
+
                 return $existing;
             }
         }
 
+        $plainGuestToken = $buyer === null ? bin2hex(random_bytes(32)) : null;
+
         try {
-            return DB::transaction(function () use (
+            $order = DB::transaction(function () use (
                 $normalizedData,
                 $consolidatedItems,
                 $buyer,
                 $idempotencyKey,
                 $scopeKey,
                 $payloadHash,
+                $plainGuestToken,
             ): Order {
                 $variantIds = array_keys($consolidatedItems);
 
                 // 1. Lock pessimista em ordem determinística (variant_id ASC) como primeira operação da transação
-                // Evita gap locks prévios no índice único de idempotency_key antes da serialização das variações.
                 $lockedVariants = ProductVariant::withTrashed()
                     ->whereIn('id', $variantIds)
                     ->orderBy('id')
@@ -84,8 +150,6 @@ class OrderService
                     ->get()
                     ->keyBy('id');
 
-                // Revalida idempotência com leitura atual (FOR SHARE) já sob posse dos locks das variações,
-                // cobrindo submissões concorrentes que aguardaram a transação vencedora finalizar (mesmo na última unidade).
                 if ($idempotencyKey !== null) {
                     $existingAfterVariantLock = $this->resolveExistingIdempotentOrder(
                         $idempotencyKey,
@@ -98,6 +162,8 @@ class OrderService
                     }
                 }
 
+                $this->enforcePendingOrdersLimit($buyer, $scopeKey);
+
                 if ($lockedVariants->count() !== count($variantIds)) {
                     throw new OrderDomainException('Uma ou mais variações selecionadas não existem.');
                 }
@@ -106,7 +172,6 @@ class OrderService
                 sort($productIds, SORT_NUMERIC);
 
                 // 2. Leitura bloqueante compartilhada (FOR SHARE) em produtos (product_id ASC)
-                // Impede corrida com edições administrativas concorrentes de preço/status sem serializar compradores distintos.
                 $lockedProducts = Product::withTrashed()
                     ->whereIn('id', $productIds)
                     ->orderBy('id')
@@ -228,12 +293,20 @@ class OrderService
                 $shippingCents = 0;
                 $totalCents = $subtotalCents + $shippingCents;
                 $reservationHours = max(1, (int) config('store.orders.reservation_hours', 24));
+                $guestTokenTtlDays = max(1, (int) config('store.orders.guest_token_ttl_days', 30));
+
+                $persistedScopeKey = $idempotencyKey !== null || $scopeKey !== 'guest:stateless'
+                    ? $scopeKey
+                    : null;
 
                 $order = $this->insertOrderWithUniqueNumber([
                     'user_id' => $buyer?->id,
-                    'idempotency_scope_key' => $idempotencyKey !== null ? $scopeKey : null,
+                    'idempotency_scope_key' => $persistedScopeKey,
                     'idempotency_key' => $idempotencyKey,
                     'idempotency_payload_hash' => $idempotencyKey !== null ? $payloadHash : null,
+                    'guest_token_hash' => $plainGuestToken !== null ? hash('sha256', $plainGuestToken) : null,
+                    'guest_token_expires_at' => $plainGuestToken !== null ? $now->copy()->addDays($guestTokenTtlDays) : null,
+                    'guest_token_revoked_at' => null,
                     'customer_name' => $normalizedData['customer_name'],
                     'customer_email' => $normalizedData['customer_email'],
                     'customer_phone' => $normalizedData['customer_phone'],
@@ -272,10 +345,23 @@ class OrderService
 
                 return $order->load('items');
             }, attempts: 3);
+
+            if ($order->wasRecentlyCreated && $plainGuestToken !== null) {
+                $this->rememberSessionGuestToken($order->id, $plainGuestToken);
+                $order->setPlainGuestToken($plainGuestToken);
+            } elseif ($order->user_id === null) {
+                $order->setPlainGuestToken($this->recoverSessionGuestToken($order->id));
+            }
+
+            return $order;
         } catch (UniqueConstraintViolationException $exception) {
             if ($idempotencyKey !== null) {
                 $existingAfterRace = $this->resolveExistingIdempotentOrder($idempotencyKey, $scopeKey, $payloadHash);
                 if ($existingAfterRace !== null) {
+                    if ($existingAfterRace->user_id === null) {
+                        $existingAfterRace->setPlainGuestToken($this->recoverSessionGuestToken($existingAfterRace->id));
+                    }
+
                     return $existingAfterRace;
                 }
             }
@@ -286,7 +372,7 @@ class OrderService
 
     /**
      * Cria um pedido WhatsApp consumindo os itens atuais do CartService sob proteção de lock,
-     * exigindo confirmação prévia de eventuais mudanças de preço.
+     * suportando replay idempotente mesmo após a limpeza do carrinho sem apagar itens posteriores.
      *
      * @param  array<string, mixed>  $customerAndShippingPayload
      */
@@ -302,11 +388,33 @@ class OrderService
             $buyer,
             $clearCartOnSuccess,
         ): Order {
+            $session = $this->sessionManager->driver();
+            $rawIdempotencyKey = isset($customerAndShippingPayload['idempotency_key']) && is_scalar($customerAndShippingPayload['idempotency_key'])
+                ? trim((string) $customerAndShippingPayload['idempotency_key'])
+                : '';
+
+            // Replay idempotente seguro mesmo após limpeza ou nova adição no carrinho
+            if ($rawIdempotencyKey !== '') {
+                $storedSnapshots = (array) $session->get(self::CART_IDEMPOTENCY_SNAPSHOTS_KEY, []);
+                if (isset($storedSnapshots[$rawIdempotencyKey]['items']) && is_array($storedSnapshots[$rawIdempotencyKey]['items'])) {
+                    $replayPayload = $customerAndShippingPayload;
+                    $replayPayload['items'] = $storedSnapshots[$rawIdempotencyKey]['items'];
+                    $replayPayload['require_price_confirmation'] = true;
+
+                    $existingReplay = $this->findExistingReplayOrder($replayPayload, $buyer);
+                    if ($existingReplay !== null) {
+                        return $existingReplay;
+                    }
+                }
+            }
+
             $items = $cartService->checkoutItemsPayload();
 
             if ($items === []) {
                 throw new OrderDomainException('O carrinho está vazio.');
             }
+
+            $snapshotHashBeforeOrder = $cartService->computePriceSnapshotHash();
 
             $payload = $customerAndShippingPayload;
             $payload['items'] = $items;
@@ -315,11 +423,24 @@ class OrderService
             $order = $this->createWhatsAppOrder(
                 payload: $payload,
                 buyer: $buyer,
-                buyerSessionId: $this->sessionManager->driver()->getId() ?: null,
             );
 
-            if ($clearCartOnSuccess) {
-                $cartService->clear();
+            if ($rawIdempotencyKey !== '') {
+                $storedSnapshots = (array) $session->get(self::CART_IDEMPOTENCY_SNAPSHOTS_KEY, []);
+                $storedSnapshots[$rawIdempotencyKey] = [
+                    'items' => $items,
+                    'created_at' => time(),
+                ];
+
+                if (count($storedSnapshots) > 10) {
+                    $storedSnapshots = array_slice($storedSnapshots, -10, null, true);
+                }
+
+                $session->put(self::CART_IDEMPOTENCY_SNAPSHOTS_KEY, $storedSnapshots);
+            }
+
+            if ($clearCartOnSuccess && $order->wasRecentlyCreated) {
+                $cartService->clearIfMatchesSnapshot($snapshotHashBeforeOrder);
             }
 
             return $order;
@@ -327,20 +448,27 @@ class OrderService
     }
 
     /**
-     * Confirma manualmente o pagamento sem realizar nova baixa de estoque.
+     * Confirma manualmente o pagamento sem nova baixa de estoque.
+     * Se a reserva já estiver vencida (mesmo sem execução prévia do scheduler),
+     * persiste a expiração e a restauração de estoque sem rollback e rejeita a confirmação.
      */
-    public function confirmPayment(Order|int $order): Order
+    public function confirmPayment(Order|int $order, ?CarbonInterface $referenceTime = null): Order
     {
         $orderId = $order instanceof Order ? $order->id : $order;
+        $now = $referenceTime ?? now();
 
-        return DB::transaction(function () use ($orderId): Order {
+        /** @var array{expired: bool, order: Order|null} $outcome */
+        $outcome = DB::transaction(function () use ($orderId, $now): array {
             $lockedOrder = Order::query()
                 ->whereKey($orderId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($lockedOrder->status === OrderStatus::Paid) {
-                return $lockedOrder->load('items');
+                return [
+                    'expired' => false,
+                    'order' => $lockedOrder->load('items'),
+                ];
             }
 
             if (! in_array($lockedOrder->status, [OrderStatus::AwaitingWhatsApp, OrderStatus::PendingPayment], true)) {
@@ -349,18 +477,42 @@ class OrderService
                 );
             }
 
+            // Bloqueia confirmação de reserva já vencida independentemente do scheduler,
+            // persistindo a expiração/restauração antes de lançar exceção fora da transação.
+            if ($lockedOrder->reserved_until !== null && $lockedOrder->reserved_until->lte($now)) {
+                $this->applyExpirationOnLockedOrder($lockedOrder, $now);
+
+                return [
+                    'expired' => true,
+                    'order' => null,
+                ];
+            }
+
             $lockedOrder->status = OrderStatus::Paid;
-            $lockedOrder->paid_at = now();
+            $lockedOrder->paid_at = $now;
             $lockedOrder->reserved_until = null;
             $lockedOrder->save();
 
-            return $lockedOrder->load('items');
-        });
+            return [
+                'expired' => false,
+                'order' => $lockedOrder->load('items'),
+            ];
+        }, attempts: 3);
+
+        if ($outcome['expired'] === true) {
+            throw new InvalidOrderTransitionException(
+                'Não é possível confirmar o pagamento: a reserva deste pedido venceu e o estoque foi restaurado.'
+            );
+        }
+
+        /** @var Order $confirmedOrder */
+        $confirmedOrder = $outcome['order'];
+
+        return $confirmedOrder;
     }
 
     /**
      * Cancela um pedido pendente restaurando o estoque reservado exatamente uma vez.
-     * Pedidos pagos, enviados ou entregues não podem ser cancelados por este fluxo.
      */
     public function cancelOrder(Order|int $order, string $reason = 'Pedido cancelado.'): Order
     {
@@ -393,12 +545,11 @@ class OrderService
             $lockedOrder->save();
 
             return $lockedOrder->load('items');
-        });
+        }, attempts: 3);
     }
 
     /**
-     * Expira um pedido cuja reserva venceu, de maneira transacional, idempotente e segura contra corrida com confirmação.
-     * Retorna `true` se o pedido foi expirado nesta chamada ou `false` se já não era mais elegível.
+     * Expira um pedido cuja reserva venceu, de maneira transacional, idempotente e segura contra corrida.
      */
     public function expireOrder(Order|int $order, ?CarbonInterface $referenceTime = null): bool
     {
@@ -423,18 +574,10 @@ class OrderService
                 return false;
             }
 
-            $now = now();
-            $this->restoreReservedStockOnce($lockedOrder, $now);
-
-            $hours = max(1, (int) config('store.orders.reservation_hours', 24));
-            $lockedOrder->status = OrderStatus::Cancelled;
-            $lockedOrder->reserved_until = null;
-            $lockedOrder->cancelled_at = $now;
-            $lockedOrder->cancellation_reason = "Reserva expirada automaticamente após {$hours}h sem confirmação de pagamento.";
-            $lockedOrder->save();
+            $this->applyExpirationOnLockedOrder($lockedOrder, now());
 
             return true;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -504,7 +647,7 @@ class OrderService
             $lockedOrder->save();
 
             return $lockedOrder->load('items');
-        });
+        }, attempts: 3);
     }
 
     public function markAsDelivered(Order|int $order): Order
@@ -531,7 +674,7 @@ class OrderService
             $lockedOrder->save();
 
             return $lockedOrder->load('items');
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -557,9 +700,138 @@ class OrderService
     }
 
     /**
-     * Restaura o estoque reservado exatamente uma vez, incluindo variações soft-deleted,
-     * adquirindo locks em ordem crescente de `product_variant_id`.
+     * Consulta segura de pedido visitante exclusivamente por token criptográfico (>= 256 bits).
      */
+    public function findOrderByGuestToken(string $plainToken, ?CarbonInterface $referenceTime = null): ?Order
+    {
+        $normalized = strtolower(trim($plainToken));
+
+        if (strlen($normalized) !== 64 || ! ctype_xdigit($normalized)) {
+            return null;
+        }
+
+        $tokenHash = hash('sha256', $normalized);
+        $now = $referenceTime ?? now();
+
+        $order = Order::query()
+            ->whereNull('user_id')
+            ->where('guest_token_hash', $tokenHash)
+            ->first();
+
+        if (! $order instanceof Order || $order->guest_token_hash === null) {
+            return null;
+        }
+
+        if (! hash_equals($order->guest_token_hash, $tokenHash)) {
+            return null;
+        }
+
+        if ($order->guest_token_revoked_at !== null) {
+            return null;
+        }
+
+        if ($order->guest_token_expires_at === null || $order->guest_token_expires_at->lte($now)) {
+            return null;
+        }
+
+        return $order->load('items');
+    }
+
+    /**
+     * Revoga imediatamente o token público de acompanhamento de um pedido visitante.
+     */
+    public function revokeGuestAccessToken(Order|int $order): Order
+    {
+        $orderId = $order instanceof Order ? $order->id : $order;
+
+        return DB::transaction(function () use ($orderId): Order {
+            $lockedOrder = Order::query()
+                ->whereKey($orderId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedOrder->guest_token_revoked_at === null) {
+                $lockedOrder->forceFill([
+                    'guest_token_revoked_at' => now(),
+                ])->save();
+            }
+
+            return $lockedOrder;
+        }, attempts: 3);
+    }
+
+    public function recoverSessionGuestToken(int $orderId): ?string
+    {
+        $stored = (array) $this->sessionManager->driver()->get(self::GUEST_ORDER_TOKENS_SESSION_KEY, []);
+        $encrypted = $stored[$orderId] ?? null;
+
+        if (! is_string($encrypted) || $encrypted === '') {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($encrypted);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    private function rememberSessionGuestToken(int $orderId, string $plainToken): void
+    {
+        $session = $this->sessionManager->driver();
+        $stored = (array) $session->get(self::GUEST_ORDER_TOKENS_SESSION_KEY, []);
+        $stored[$orderId] = Crypt::encryptString($plainToken);
+
+        if (count($stored) > 10) {
+            $stored = array_slice($stored, -10, null, true);
+        }
+
+        $session->put(self::GUEST_ORDER_TOKENS_SESSION_KEY, $stored);
+    }
+
+    private function enforcePendingOrdersLimit(?User $buyer, string $scopeKey): void
+    {
+        $maxPending = max(1, (int) config('store.orders.max_pending_per_buyer', 5));
+
+        if (! $buyer instanceof User && $scopeKey === 'guest:stateless') {
+            return;
+        }
+
+        $query = Order::query()
+            ->whereIn('status', [
+                OrderStatus::AwaitingWhatsApp->value,
+                OrderStatus::PendingPayment->value,
+            ])
+            ->where(function ($q): void {
+                $q->whereNull('reserved_until')
+                    ->orWhere('reserved_until', '>', now());
+            });
+
+        if ($buyer instanceof User) {
+            $query->where('user_id', $buyer->id);
+        } else {
+            $query->where('idempotency_scope_key', $scopeKey);
+        }
+
+        if ($query->count() >= $maxPending) {
+            throw new OrderDomainException(
+                "Você já possui o limite máximo de {$maxPending} pedidos pendentes aguardando confirmação."
+            );
+        }
+    }
+
+    private function applyExpirationOnLockedOrder(Order $lockedOrder, CarbonInterface $now): void
+    {
+        $this->restoreReservedStockOnce($lockedOrder, $now);
+
+        $hours = max(1, (int) config('store.orders.reservation_hours', 24));
+        $lockedOrder->status = OrderStatus::Cancelled;
+        $lockedOrder->reserved_until = null;
+        $lockedOrder->cancelled_at = $now;
+        $lockedOrder->cancellation_reason = "Reserva expirada automaticamente após {$hours}h sem confirmação de pagamento.";
+        $lockedOrder->save();
+    }
+
     private function restoreReservedStockOnce(Order $lockedOrder, CarbonInterface $now): void
     {
         if ($lockedOrder->stock_reserved_at === null || $lockedOrder->stock_restored_at !== null) {
@@ -668,7 +940,6 @@ class OrderService
             return null;
         }
 
-        // Protege contra exposição de pedidos de terceiros (IDOR via idempotency_key)
         if (
             $existing->idempotency_scope_key === null
             || ! hash_equals($existing->idempotency_scope_key, $scopeKey)
@@ -708,18 +979,14 @@ class OrderService
             return 'ctx:'.hash('sha256', trim($explicitContext));
         }
 
-        $activeSessionId = $this->sessionManager->driver()->getId();
-        if (is_string($activeSessionId) && trim($activeSessionId) !== '') {
-            return 'session:'.hash('sha256', trim($activeSessionId));
+        $session = $this->sessionManager->driver();
+        $scopeToken = $session->get(self::BUYER_SCOPE_TOKEN_SESSION_KEY);
+        if (! is_string($scopeToken) || strlen($scopeToken) < 32) {
+            $scopeToken = bin2hex(random_bytes(32));
+            $session->put(self::BUYER_SCOPE_TOKEN_SESSION_KEY, $scopeToken);
         }
 
-        if ($requireScope) {
-            throw new OrderDomainException(
-                'Contexto do comprador obrigatório quando uma chave de idempotência é informada.'
-            );
-        }
-
-        return 'guest:stateless';
+        return 'session-scope:'.hash('sha256', $scopeToken);
     }
 
     /**

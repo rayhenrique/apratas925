@@ -36,12 +36,12 @@ O MVP entrega um e-commerce próprio em **Laravel + MySQL** com:
 - Frete calculado no back-end como **Frete Grátis para Todo o Brasil** (`0.00`).
 
 ### RF-03: Checkout (WhatsApp no MVP Local; Mercado Pago na VPS)
-- Coleta de dados do cliente e endereço de entrega nacional (CEP, logradouro, número, complemento, bairro, cidade, UF).
-- **Finalizar pelo WhatsApp (ativo no MVP local):** cria o pedido com código único (ex.: `AP-000001`), monta a mensagem com itens, numerações, endereço, frete grátis e total, e gera o link `https://wa.me/...` utilizando o número salvo em `store_settings`.
+- Coleta e validação de dados do cliente (nome, e-mail, telefone brasileiro com DDD) e endereço de entrega nacional (CEP, logradouro, número, complemento, bairro, cidade, UF), permitindo compra como visitante ou cliente autenticado mediante confirmação explícita do resumo de preços exibido.
+- **Finalizar pelo WhatsApp (ativo no MVP local):** cria o pedido com código único (`AP-YYYYMMDD-XXXXXX`), mantém o endereço completo e contatos salvos exclusivamente no banco para gestão administrativa e gera o link `https://wa.me/...` (usando `store_settings` e snapshots persistidos) **minimizando dados pessoais na URL** (incluindo código do pedido, primeiro nome + `Cidade/UF`, itens, numerações, quantidades, valores, frete grátis e total). Abrir o link não altera automaticamente o status nem confirma pagamento.
 - **Mercado Pago (PIX / Cartão — etapa VPS, `CHECKOUT_MERCADO_PAGO_ENABLED=false` localmente):** cria o pedido e a cobrança/pagamento no Mercado Pago, registra em `payment_transactions` e atualiza o status do pedido via webhook/retorno.
 
 ### RF-04: Consulta de Pedidos do Cliente
-- Cliente pode visualizar seus pedidos, itens, canal escolhido (`mercado_pago` ou `whatsapp`), status atual e código de rastreio.
+- Clientes autenticados consultam seus pedidos via `OrderPolicy`; compradores visitantes consultam exclusivamente via link com token criptográfico individual de 256 bits (`guest_token_hash` SHA-256 com expiração configurável e revogação), exibindo apenas dados necessários (status, destino `Cidade/UF`, itens, total, código de rastreio e botão WhatsApp), sem expor dados de terceiros nem notas internas e com `Cache-Control: no-store` e `Referrer-Policy: no-referrer`.
 
 ### RF-05: Painel Administrativo
 - CRUD de categorias, produtos, imagens e variações/estoque.

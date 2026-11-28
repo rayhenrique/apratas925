@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
 
-> **Estado atual do projeto:** Fases 1, 2, 3, 4A e **4B** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa via sessão/Blade, `OrderPolicy`, catálogo/busca paginada, `CartService` com Session Blocking nativo e `OrderService` transacional com reserva e expiração automática de estoque). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3, 4A, 4B e **4C** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa, `OrderPolicy`, catálogo/busca, `CartService` com Session Blocking, `OrderService` transacional, `CheckoutController`, `WhatsAppCheckoutService` e consulta visitante por token de 256 bits). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 
@@ -95,9 +95,10 @@ Acesse no navegador: `http://127.0.0.1:8000`
 
 ---
 
-## Rotas de Catálogo, Carrinho e Autenticação (Fases 3 e 4A)
+## Rotas de Catálogo, Carrinho, Checkout e Autenticação (Fases 3 a 4C)
 
 - **Catálogo e Carrinho:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
+- **Checkout e Acompanhamento Visitante:** `/checkout` (`GET`/`POST`), `/pedidos/acompanhar/{token}` (`GET`, token de 256 bits válido por `ORDER_GUEST_TOKEN_TTL_DAYS=30`)
 - **Públicas (`guest`):** `/login`, `/cadastro`, `/esqueci-minha-senha`, `/redefinir-senha/{token}`
 - **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)
 - **Administrativas (`auth` + `admin`):** `/admin` (`EnsureUserIsAdmin`)

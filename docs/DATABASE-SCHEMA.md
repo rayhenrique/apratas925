@@ -76,9 +76,12 @@ orders (1) ────< (N) payment_transactions
 - `id`: `bigIncrements` (PK)
 - `order_number`: `string` (30, unique, not null)
 - `user_id`: `foreignId` -> `users.id` (nullable, `nullOnDelete`)
-- `idempotency_scope_key`: `string` (190, nullable) — escopo do comprador (`user:{id}` ou hash de sessão/contexto)
+- `idempotency_scope_key`: `string` (190, nullable) — escopo do comprador (`user:{id}` ou hash de token de sessão/contexto)
 - `idempotency_key`: `string` (120, unique, nullable) — chave de idempotência de submissão
 - `idempotency_payload_hash`: `string` (64, nullable) — SHA-256 do payload normalizado
+- `guest_token_hash`: `string` (64, unique, nullable) — SHA-256 do token criptográfico de 256 bits para consulta visitante
+- `guest_token_expires_at`: `timestamp` (nullable) — expiração configurável do token visitante
+- `guest_token_revoked_at`: `timestamp` (nullable) — revogação explícita do token visitante
 - `customer_name`: `string` (150, not null)
 - `customer_email`: `string` (150, not null)
 - `customer_phone`: `string` (20, not null)
@@ -104,7 +107,7 @@ orders (1) ────< (N) payment_transactions
 - `cancellation_reason`: `string` (255, nullable)
 - `notes`: `text` (nullable)
 - `created_at`, `updated_at`: `timestamps`
-- Índices adicionais: `index(['status', 'created_at'])`, `index(['status', 'reserved_until'])`
+- Índices adicionais: `index(['status', 'created_at'])`, `index(['status', 'reserved_until'])`, `index(['idempotency_scope_key', 'status'])`
 
 ### `order_items`
 - `id`: `bigIncrements` (PK)

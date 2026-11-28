@@ -67,5 +67,14 @@
         <p>Subtotal: <strong>R$ {{ str_replace('.', ',', $cartSummary['subtotal_amount']) }}</strong></p>
         <p>Frete: <strong>R$ {{ str_replace('.', ',', $cartSummary['shipping_amount']) }}</strong> (Frete Grátis)</p>
         <p class="mt-1 text-base">Total: <strong>R$ {{ str_replace('.', ',', $cartSummary['total_amount']) }}</strong></p>
+
+        @if ($cartSummary['can_checkout'])
+            <div class="mt-4">
+                <a href="{{ route('checkout.index') }}"
+                   class="inline-block rounded bg-[#141414] px-4 py-2 text-sm font-medium text-white">
+                    Ir para o Checkout
+                </a>
+            </div>
+        @endif
     </section>
 @endsection

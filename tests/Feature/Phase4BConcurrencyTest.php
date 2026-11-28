@@ -340,9 +340,10 @@ class Phase4BConcurrencyTest extends TestCase
                 $this->assertNull($finalOrder->stock_restored_at);
                 $this->assertSame(0, $finalStock);
             } else {
+                // Com reserva já vencida, tanto `expireOrder` quanto `confirmPayment` (auto-expiração sem rollback)
+                // garantem status Cancelled e restauração única do estoque (= 1), nunca dupla restauração (= 2).
                 $this->assertSame(OrderStatus::Cancelled, $finalOrder->status);
                 $this->assertTrue($expireOutcome['ok']);
-                $this->assertTrue($expireOutcome['expired']);
                 $this->assertFalse($confirmOutcome['ok']);
                 $this->assertSame(InvalidOrderTransitionException::class, $confirmOutcome['exception']);
                 $this->assertNotNull($finalOrder->stock_restored_at);
