@@ -105,7 +105,8 @@ orders (1) ────< (N) payment_transactions
 - `paid_at`: `timestamp` (nullable)
 - `cancelled_at`: `timestamp` (nullable)
 - `cancellation_reason`: `string` (255, nullable)
-- `notes`: `text` (nullable)
+- `notes`: `text` (nullable) — observações enviadas pelo cliente no checkout
+- `internal_notes`: `text` (nullable) — notas internas restritas ao painel administrativo (nunca expostas ao cliente/visitante)
 - `created_at`, `updated_at`: `timestamps`
 - Índices adicionais: `index(['status', 'created_at'])`, `index(['status', 'reserved_until'])`, `index(['idempotency_scope_key', 'status'])`
 

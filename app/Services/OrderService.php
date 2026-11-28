@@ -15,6 +15,8 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Crypt;
@@ -738,6 +740,87 @@ class OrderService
     }
 
     /**
+     * Lista paginada de pedidos para o painel administrativo com busca e filtros determinísticos.
+     *
+     * @param  array{q?: string|null, status?: string|null, channel?: string|null}  $filters
+     */
+    public function paginateAdminOrders(array $filters, int $perPage = 15): LengthAwarePaginator
+    {
+        $query = Order::query()
+            ->with(['user:id,name,email'])
+            ->withCount('items');
+
+        $search = isset($filters['q']) ? trim((string) $filters['q']) : '';
+        if ($search !== '') {
+            $query->where(function (Builder $builder) use ($search): void {
+                $builder->where('order_number', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('customer_email', 'like', "%{$search}%")
+                    ->orWhere('tracking_code', 'like', "%{$search}%");
+            });
+        }
+
+        if (! empty($filters['status']) && OrderStatus::tryFrom((string) $filters['status']) !== null) {
+            $query->withStatus((string) $filters['status']);
+        }
+
+        if (! empty($filters['channel']) && CheckoutChannel::tryFrom((string) $filters['channel']) !== null) {
+            $query->byChannel((string) $filters['channel']);
+        }
+
+        return $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function updateTrackingCode(Order|int $order, ?string $trackingCode): Order
+    {
+        $orderId = $order instanceof Order ? $order->id : $order;
+        $cleanTracking = $trackingCode !== null ? trim($trackingCode) : '';
+        $normalizedTracking = $cleanTracking !== '' ? mb_substr($cleanTracking, 0, 80) : null;
+
+        return DB::transaction(function () use ($orderId, $normalizedTracking): Order {
+            $lockedOrder = Order::query()
+                ->whereKey($orderId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! in_array($lockedOrder->status, [OrderStatus::Paid, OrderStatus::Shipped, OrderStatus::Delivered], true)) {
+                throw new InvalidOrderTransitionException(
+                    "Não é permitido definir rastreio para pedidos com status [{$lockedOrder->status->value}]."
+                );
+            }
+
+            $lockedOrder->tracking_code = $normalizedTracking;
+            $lockedOrder->save();
+
+            return $lockedOrder->load('items');
+        }, attempts: 3);
+    }
+
+    public function updateInternalNotes(Order|int $order, ?string $internalNotes): Order
+    {
+        $orderId = $order instanceof Order ? $order->id : $order;
+        $cleanNotes = $internalNotes !== null ? trim($internalNotes) : '';
+        $normalizedNotes = $cleanNotes !== '' ? mb_substr($cleanNotes, 0, 2000) : null;
+
+        return DB::transaction(function () use ($orderId, $normalizedNotes): Order {
+            $lockedOrder = Order::query()
+                ->whereKey($orderId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $lockedOrder->forceFill([
+                'internal_notes' => $normalizedNotes,
+            ])->save();
+
+            return $lockedOrder;
+        }, attempts: 3);
+    }
+
+    /**
      * Revoga imediatamente o token público de acompanhamento de um pedido visitante.
      */
     public function revokeGuestAccessToken(Order|int $order): Order
@@ -749,6 +832,12 @@ class OrderService
                 ->whereKey($orderId)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($lockedOrder->user_id !== null || $lockedOrder->guest_token_hash === null) {
+                throw new OrderDomainException(
+                    'Apenas pedidos de visitantes com token ativo podem ter acesso público revogado.'
+                );
+            }
 
             if ($lockedOrder->guest_token_revoked_at === null) {
                 $lockedOrder->forceFill([

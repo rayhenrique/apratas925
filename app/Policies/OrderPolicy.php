@@ -12,6 +12,11 @@ class OrderPolicy
         return true;
     }
 
+    public function viewAnyAdmin(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function view(User $user, Order $order): bool
     {
         if ($user->isAdmin()) {
@@ -30,8 +35,48 @@ class OrderPolicy
         return $user->isAdmin();
     }
 
-    public function delete(User $user, Order $order): bool
+    public function confirmPayment(User $user, Order $order): bool
     {
         return $user->isAdmin();
+    }
+
+    public function cancel(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function markShipped(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function markDelivered(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function updateTracking(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function updateInternalNotes(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function revokeGuestToken(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function delete(User $user, Order $order): bool
+    {
+        return false;
+    }
+
+    public function forceDelete(User $user, Order $order): bool
+    {
+        return false;
     }
 }

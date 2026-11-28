@@ -327,7 +327,8 @@ class Phase3AuthAndAuthorizationTest extends TestCase
         $this->assertTrue($admin->can('view', $otherOrder));
         $this->assertTrue($admin->can('view', $guestOrder));
         $this->assertTrue($admin->can('update', $guestOrder));
-        $this->assertTrue($admin->can('delete', $guestOrder));
+        $this->assertFalse($admin->can('delete', $guestOrder));
+        $this->assertFalse($admin->can('forceDelete', $guestOrder));
 
         // HTTP IDOR / BOLA
         $this->actingAs($owner);

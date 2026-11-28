@@ -57,6 +57,7 @@ class Order extends Model
         'idempotency_key',
         'idempotency_payload_hash',
         'guest_token_hash',
+        'internal_notes',
     ];
 
     /**

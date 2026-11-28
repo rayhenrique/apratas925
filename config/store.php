@@ -32,6 +32,20 @@ return [
         'max_pending_per_buyer' => max(1, (int) env('ORDER_MAX_PENDING_PER_BUYER', 5)),
     ],
 
+    'admin' => [
+        'low_stock_threshold' => max(1, (int) env('STORE_LOW_STOCK_THRESHOLD', 3)),
+    ],
+
+    'images' => [
+        'disk' => 'public',
+        'max_kb' => 5120,
+        'min_width' => 100,
+        'min_height' => 100,
+        'max_width' => 6000,
+        'max_height' => 6000,
+        'allowed_mimes' => ['image/jpeg', 'image/png', 'image/webp'],
+    ],
+
     'testing_database' => 'apratas925_testing',
 
     'protected_databases' => [

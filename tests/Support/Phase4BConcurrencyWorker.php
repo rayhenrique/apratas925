@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Services\Admin\InventoryService;
 use App\Services\OrderService;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -131,6 +132,20 @@ try {
             $result = [
                 'ok' => true,
                 'expired' => $expired,
+            ];
+            break;
+
+        case 'admin_adjust_stock':
+            /** @var InventoryService $inventoryService */
+            $inventoryService = $app->make(InventoryService::class);
+            $updatedVariant = $inventoryService->adjustStock(
+                (int) $config['variant_id'],
+                (int) $config['delta'],
+            );
+
+            $result = [
+                'ok' => true,
+                'stock_quantity' => $updatedVariant->stock_quantity,
             ];
             break;
 

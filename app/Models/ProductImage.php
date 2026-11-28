@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class ProductImage extends Model
 {
@@ -60,5 +61,12 @@ class ProductImage extends Model
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function publicUrl(): string
+    {
+        $disk = (string) config('store.images.disk', 'public');
+
+        return Storage::disk($disk)->url($this->path);
     }
 }

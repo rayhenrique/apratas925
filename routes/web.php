@@ -1,7 +1,13 @@
 <?php
 
 use App\Http\Controllers\Account\OrderController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ProductImageController as AdminProductImageController;
+use App\Http\Controllers\Admin\ProductVariantController as AdminProductVariantController;
+use App\Http\Controllers\Admin\StoreSettingController as AdminStoreSettingController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -90,4 +96,111 @@ Route::middleware(['auth', 'admin', 'sensitive.headers'])
     ->name('admin.')
     ->group(function (): void {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Categorias (soft delete + restauração controlada; sem exclusão física)
+        Route::get('/categorias', [AdminCategoryController::class, 'index'])->name('categories.index');
+        Route::get('/categorias/criar', [AdminCategoryController::class, 'create'])->name('categories.create');
+        Route::post('/categorias', [AdminCategoryController::class, 'store'])->name('categories.store');
+        Route::get('/categorias/{category}/editar', [AdminCategoryController::class, 'edit'])
+            ->whereNumber('category')
+            ->name('categories.edit');
+        Route::put('/categorias/{category}', [AdminCategoryController::class, 'update'])
+            ->whereNumber('category')
+            ->name('categories.update');
+        Route::patch('/categorias/{category}/alternar-status', [AdminCategoryController::class, 'toggleStatus'])
+            ->whereNumber('category')
+            ->name('categories.toggle-status');
+        Route::delete('/categorias/{category}', [AdminCategoryController::class, 'destroy'])
+            ->whereNumber('category')
+            ->name('categories.destroy');
+        Route::post('/categorias/{categoryId}/restaurar', [AdminCategoryController::class, 'restore'])
+            ->whereNumber('categoryId')
+            ->name('categories.restore');
+
+        // Produtos (soft delete + restauração controlada; sem exclusão física)
+        Route::get('/produtos', [AdminProductController::class, 'index'])->name('products.index');
+        Route::get('/produtos/criar', [AdminProductController::class, 'create'])->name('products.create');
+        Route::post('/produtos', [AdminProductController::class, 'store'])->name('products.store');
+        Route::get('/produtos/{product}/editar', [AdminProductController::class, 'edit'])
+            ->whereNumber('product')
+            ->name('products.edit');
+        Route::put('/produtos/{product}', [AdminProductController::class, 'update'])
+            ->whereNumber('product')
+            ->name('products.update');
+        Route::patch('/produtos/{product}/alternar-status', [AdminProductController::class, 'toggleStatus'])
+            ->whereNumber('product')
+            ->name('products.toggle-status');
+        Route::delete('/produtos/{product}', [AdminProductController::class, 'destroy'])
+            ->whereNumber('product')
+            ->name('products.destroy');
+        Route::post('/produtos/{productId}/restaurar', [AdminProductController::class, 'restore'])
+            ->whereNumber('productId')
+            ->name('products.restore');
+
+        // Imagens de produto (escopo amarrado ao produto)
+        Route::scopeBindings()->group(function (): void {
+            Route::post('/produtos/{product}/imagens', [AdminProductImageController::class, 'store'])
+                ->whereNumber('product')
+                ->name('products.images.store');
+            Route::patch('/produtos/{product}/imagens/{image}', [AdminProductImageController::class, 'update'])
+                ->whereNumber(['product', 'image'])
+                ->name('products.images.update');
+            Route::patch('/produtos/{product}/imagens/{image}/principal', [AdminProductImageController::class, 'setPrimary'])
+                ->whereNumber(['product', 'image'])
+                ->name('products.images.set-primary');
+            Route::delete('/produtos/{product}/imagens/{image}', [AdminProductImageController::class, 'destroy'])
+                ->whereNumber(['product', 'image'])
+                ->name('products.images.destroy');
+        });
+
+        // Variações e ajuste transacional de estoque
+        Route::get('/variacoes', [AdminProductVariantController::class, 'index'])->name('variants.index');
+        Route::scopeBindings()->group(function (): void {
+            Route::post('/produtos/{product}/variacoes', [AdminProductVariantController::class, 'store'])
+                ->whereNumber('product')
+                ->name('products.variants.store');
+            Route::put('/produtos/{product}/variacoes/{variant}', [AdminProductVariantController::class, 'update'])
+                ->whereNumber(['product', 'variant'])
+                ->name('products.variants.update');
+            Route::post('/produtos/{product}/variacoes/{variant}/ajustar-estoque', [AdminProductVariantController::class, 'adjustStock'])
+                ->whereNumber(['product', 'variant'])
+                ->name('products.variants.adjust-stock');
+            Route::delete('/produtos/{product}/variacoes/{variant}', [AdminProductVariantController::class, 'destroy'])
+                ->whereNumber(['product', 'variant'])
+                ->name('products.variants.destroy');
+        });
+        Route::post('/produtos/{productId}/variacoes/{variantId}/restaurar', [AdminProductVariantController::class, 'restore'])
+            ->whereNumber(['productId', 'variantId'])
+            ->name('products.variants.restore');
+
+        // Pedidos (transições via OrderService; sem exclusão física)
+        Route::get('/pedidos', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('/pedidos/{order}', [AdminOrderController::class, 'show'])
+            ->whereNumber('order')
+            ->name('orders.show');
+        Route::post('/pedidos/{order}/confirmar-pagamento', [AdminOrderController::class, 'confirmPayment'])
+            ->whereNumber('order')
+            ->name('orders.confirm-payment');
+        Route::post('/pedidos/{order}/cancelar', [AdminOrderController::class, 'cancel'])
+            ->whereNumber('order')
+            ->name('orders.cancel');
+        Route::post('/pedidos/{order}/marcar-enviado', [AdminOrderController::class, 'markShipped'])
+            ->whereNumber('order')
+            ->name('orders.mark-shipped');
+        Route::post('/pedidos/{order}/marcar-entregue', [AdminOrderController::class, 'markDelivered'])
+            ->whereNumber('order')
+            ->name('orders.mark-delivered');
+        Route::patch('/pedidos/{order}/rastreio', [AdminOrderController::class, 'updateTracking'])
+            ->whereNumber('order')
+            ->name('orders.update-tracking');
+        Route::patch('/pedidos/{order}/notas-internas', [AdminOrderController::class, 'updateInternalNotes'])
+            ->whereNumber('order')
+            ->name('orders.update-internal-notes');
+        Route::post('/pedidos/{order}/revogar-token-visitante', [AdminOrderController::class, 'revokeGuestToken'])
+            ->whereNumber('order')
+            ->name('orders.revoke-guest-token');
+
+        // Configurações da loja (WhatsApp + frete grátis)
+        Route::get('/configuracoes', [AdminStoreSettingController::class, 'edit'])->name('settings.edit');
+        Route::put('/configuracoes', [AdminStoreSettingController::class, 'update'])->name('settings.update');
     });

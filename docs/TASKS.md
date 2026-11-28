@@ -28,10 +28,11 @@
     - [x] Aplicar correções 4B em `OrderService` (replay idempotente pós-limpeza de carrinho com escopo persistente em sessão, bloqueio de confirmação de reserva vencida persistindo expiração sem rollback e alinhamento de locks/retries).
     - [x] Implementar `CheckoutRequest`, `CheckoutController` (confirmação explícita de snapshot de preços, `checkout_key` de 256 bits, Session Blocking, rate limiting e limites de unidades/pedidos pendentes) e `WhatsAppCheckoutService` (snapshots persistidos, `store_settings`, minimização de PII na URL `wa.me` e bloqueio de placeholders em produção).
     - [x] Implementar consulta segura de pedidos visitantes por token de 256 bits (`guest_token_hash` SHA-256, expiração configurável, revogação, `GuestOrderController` e headers `no-store` / `no-referrer`).
-  - [ ] **Fase 4D — Back-End Administrativo**
-    - [ ] Criar `FormRequest`s e controllers enxutos do painel admin para categorias, produtos, imagens, variações/estoque, atualização de pedidos/rastreio e `store_settings`.
+  - [x] **Fase 4D — Back-End Administrativo**
+    - [x] Criar `FormRequest`s, Policies (`Category`, `Product`, `ProductVariant`, `ProductImage`, `StoreSetting`, `OrderPolicy`), Services (`AdminDashboardService`, `AdminCatalogService`, `InventoryService`, `ProductImageService`, `StoreSettingService`), controllers enxutos e views Blade mínimas sob `/admin` para dashboard, categorias, produtos, imagens (JPEG/PNG/WebP validados via `finfo`/`getimagesize`/GD), variações/estoque transacional, pedidos/rastreio/notas internas/revogação de token e `store_settings`.
   - [ ] **Fase 4E — Auditoria e Hardening da Fase 4**
     - [ ] Revisar fluxos completos de serviços, concorrência, autorização, N+1 e integridade transacional da Fase 4.
+    - [ ] Endurecer explicitamente: (1) TTL das tentativas de checkout (`checkout.attempts`), (2) rejeição consistente de payloads não escalares, (3) recuperação segura do token visitante após falha entre commit e persistência da sessão, (4) proteção contra vazamento de tokens em logs/exceções e (5) enforcement estrito das feature flags (`CHECKOUT_WHATSAPP_ENABLED` e `CHECKOUT_MERCADO_PAGO_ENABLED`).
   - [ ] **Etapa Futura VPS — Mercado Pago**
     - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
 

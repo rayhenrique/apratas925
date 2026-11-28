@@ -2,8 +2,18 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariant;
+use App\Models\StoreSetting;
+use App\Policies\CategoryPolicy;
 use App\Policies\OrderPolicy;
+use App\Policies\ProductImagePolicy;
+use App\Policies\ProductPolicy;
+use App\Policies\ProductVariantPolicy;
+use App\Policies\StoreSettingPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Request;
@@ -43,6 +53,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(ProductVariant::class, ProductVariantPolicy::class);
+        Gate::policy(ProductImage::class, ProductImagePolicy::class);
+        Gate::policy(StoreSetting::class, StoreSettingPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
 
         Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());

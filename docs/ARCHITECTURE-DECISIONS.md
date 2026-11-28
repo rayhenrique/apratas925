@@ -83,6 +83,14 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - **Privacidade no `WhatsAppCheckoutService`:** montar `https://wa.me/` exclusivamente a partir de snapshots persistidos (`orders`/`order_items`) e `StoreSetting` validado (bloqueando placeholders em `production`), **minimizando PII na URL** (apenas código do pedido, primeiro nome + `Cidade/UF`, itens, quantidades e valores; e-mail, telefone, CEP, logradouro e notas internas permanecem restritos ao banco/painel admin). Abrir o link não marca envio nem pagamento.
   - **Consulta de Pedidos e Cabeçalhos de Privacidade:** clientes autenticados usam `OrderPolicy`; visitantes acessam `/pedidos/acompanhar/{token}` mediante token aleatório de 256 bits (`random_bytes(32)`), persistido apenas como SHA-256 (`guest_token_hash` `UNIQUE`), com expiração configurável (`ORDER_GUEST_TOKEN_TTL_DAYS=30`), revogação explícita e recuperação segura em retries da mesma sessão sem rotacionar o hash. Todas as páginas sensíveis enviam `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` e `Referrer-Policy: no-referrer` (`SensitivePageHeaders` + handler de exceções), ocultando notas internas e PII desnecessária.
 
+### AD-15 — Back-End Administrativo, Estoque Transacional e Upload Seguro de Imagens (Fase 4D)
+- **Decisão:**
+  - Proteger todas as rotas `/admin/*` com `auth`, `admin` (`EnsureUserIsAdmin`), `sensitive.headers` e `$this->authorize(...)` explícito via Policies (`CategoryPolicy`, `ProductPolicy`, `ProductVariantPolicy`, `ProductImagePolicy`, `StoreSettingPolicy`, `OrderPolicy`). Proibir `forceDelete` em categorias, produtos, variações e pedidos via painel, preservando histórico de `orders`/`order_items`.
+  - Centralizar ajustes de estoque em `InventoryService` com incremento/decremento explícito sob `DB::transaction(..., attempts: 3)` usando a mesma hierarquia de locks do `OrderService` (`ProductVariant FOR UPDATE` -> `Product FOR SHARE`), nunca sobrescrevendo saldos concorrentes nem alterando reservas existentes. `UpdateProductVariantRequest` nunca aceita `stock_quantity`.
+  - Validar imagens de produto com `finfo` (MIME real), `getimagesize` (tipo e dimensões) e decodificação GD (`imagecreatefromjpeg`/`png`/`webp`), rejeitando SVG e executáveis, gerando nomes UUID no disco `public`, garantindo imagem principal única e agendando remoção de arquivos substituídos/excluídos exclusivamente em `DB::afterCommit()` para evitar perda ou órfãos em rollback.
+  - Gerenciar pedidos exclusivamente via `OrderService` (`confirmPayment`, `cancelOrder`, `markAsShipped`, `markAsDelivered`, `updateTrackingCode`, `updateInternalNotes`, `revokeGuestAccessToken`), adicionando `orders.internal_notes` (oculto em `$hidden` e fora de `$fillable`) separado de `orders.notes` (somente leitura no painel).
+  - Gerenciar `StoreSetting` via `StoreSettingService` exigindo DDI `55`, bloqueando placeholders em `production`, mantendo `shipping_amount = 0.00` e `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
@@ -98,5 +106,10 @@ Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_E
 
 ## 3. Pendências para as Próximas Subfases
 
-- **Fase 4D:** CRUD administrativo (`FormRequest`s, Policies/autorização admin e Controllers magros para categorias, produtos, imagens, variações/estoque, gestão de pedidos/status/rastreio e `store_settings`).
-- **Fase 4E:** Auditoria integrada de segurança, permissões, N+1 e integridade transacional de toda a Fase 4 antes da Fase 5.
+- **Fase 4D:** Concluída (`AD-15`).
+- **Fase 4E (Auditoria e Hardening da Fase 4):**
+  - Revisar fluxos completos de serviços, concorrência, autorização, N+1 e integridade transacional.
+  - Aplicar TTL nas tentativas de checkout (`checkout.attempts`).
+  - Reforçar validação contra payloads não escalares nos pontos de entrada.
+  - Garantir recuperação segura do token visitante após falha entre commit do pedido e persistência da sessão.
+  - Auditar proteção de tokens em logs e reforçar o enforcement das feature flags (`CHECKOUT_WHATSAPP_ENABLED`, `CHECKOUT_MERCADO_PAGO_ENABLED`).
