@@ -16,9 +16,11 @@
 - [x] **v0.3.0: Importação do catálogo WooCommerce**. Comando, simulação, retomada e revisão documentados no [guia de importação](WOOCOMMERCE-IMPORT.md).
 
 - [x] **v0.3.1: Seleção e publicação do catálogo WooCommerce**. Seleção de joias em Prata 925 com preço fixo e publicação administrativa em lote.
-  - [ ] Atualizar diretamente da v0.2.0 para a v0.3.1, importar a seleção em produção e publicar as peças revisadas. Operação manual do proprietário.
+  - [x] Atualizar para a v0.3.1 e importar a seleção em produção. O proprietário confirmou 2.364 produtos importados e 2.074 imagens.
+  - [ ] Confirmar a publicação das peças revisadas em produção.
 
 - [x] **v0.3.2: Ajustes pós-homologação**. Corrigir a largura do destaque móvel, recuperar fotos pendentes seletivamente e conferir inconsistências de publicação.
+  - [x] Automatizar o deploy por tag, validar o backup e documentar o bootstrap privado da v0.3.1.
 
 - [ ] **Fase 9: Mercado Pago na VPS (`v0.4.0`)**
   - [ ] Implementar `MercadoPagoService` (PIX e Cartão) e `MercadoPagoWebhookController` com validação de assinatura e idempotência via `payment_transactions`, homologar em Sandbox e habilitar `CHECKOUT_MERCADO_PAGO_ENABLED=true`.

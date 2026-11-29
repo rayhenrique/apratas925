@@ -1,472 +1,142 @@
-# DEPLOY.md — Guia Oficial de Implantação e Atualização (`apratas925.com`)
+# Deploy da A. Pratas 925 no CloudPanel
 
-Guia operacional único, sequencial e autossuficiente para implantação manual e manutenção da loja **A. Pratas 925** pelo proprietário na VPS Hostinger com **CloudPanel**, preservando integralmente os demais sites já hospedados no servidor.
+A Hostinger hospeda `apratas925.com` em uma VPS compartilhada. A versão em uso é a `v0.3.1`, com 2.364 produtos importados e 2.074 fotos antes da recuperação seletiva. O proprietário opera as atualizações por tags estáveis e anotadas.
 
----
+| Item | Valor |
+| --- | --- |
+| Usuário SSH e PHP-FPM do site | `apratas925-novo` |
+| Aplicação | `/home/apratas925-novo/htdocs/apratas925.com` |
+| Document root | `/home/apratas925-novo/htdocs/apratas925.com/public` |
+| PHP CLI | `/usr/bin/php8.4` |
+| MySQL | `apratas925` em `127.0.0.1:3306` |
+| GitHub | `https://github.com/rayhenrique/apratas925.git` |
+| Backups | `/home/apratas925-novo/backups/apratas925` |
 
-## 1. Infraestrutura e Parâmetros Definidos
+## Preflight do site
 
-| Item | Valor Definido |
-| :--- | :--- |
-| **Provedor / Servidor** | Hostinger VPS (IP `72.60.142.2`) |
-| **Painel de Controle** | CloudPanel (instalação existente — **não reinstalar nem alterar outros sites**) |
-| **Domínio Principal** | `apratas925.com` (`https://apratas925.com`) |
-| **Aplicação / Stack** | Laravel `13.x`, Nginx + PHP-FPM, MySQL `8.x`, Assets compilados com Vite |
-| **PHP Recomendado** | `8.4.x` (mesma linha homologada no projeto) |
-| **Usuário SSH / Site User** | `apratas925-novo` *(isolado pelo CloudPanel; nunca operar a aplicação como `root`)* |
-| **Diretório da Aplicação** | `/home/apratas925-novo/htdocs/apratas925.com` |
-| **Document Root (Nginx)** | `/home/apratas925-novo/htdocs/apratas925.com/public` |
-| **Banco de Dados MySQL** | Host `127.0.0.1`, Porta `3306`, Database `apratas925`, Usuário `apratas925` |
-| **Repositório GitHub** | `https://github.com/rayhenrique/apratas925.git` |
-| **Tag Homologada Inicial** | `v0.2.0` |
-
-> [!CAUTION]
-> **Regras de ouro na VPS compartilhada com outros sites:**
-> 1. Opere os comandos da aplicação conectado via SSH exclusivamente como `apratas925-novo` (nunca `root`).
-> 2. Nunca reinicie ou edite configurações globais de Nginx/MySQL que afetem outros domínios fora da tela específica do site `apratas925.com` no CloudPanel.
-> 3. Nunca utilize `chmod -R 777`, `git reset --hard`, `git clean -fd`, `php artisan migrate:fresh` ou `php artisan db:wipe` em produção.
-
----
-
-## 2. Preparação no CloudPanel, DNS e SSL (Interface Web)
-
-Antes de abrir o terminal SSH, confira ou conclua estas etapas no painel web do CloudPanel:
-
-### 2.1 Criar ou conferir o Site no CloudPanel
-1. Acesse o CloudPanel -> **+ Add Site** -> **Create a PHP Site** (caso o site ainda não tenha sido criado):
-   - **Application:** `Laravel 11 / Generic PHP` (compatível com Laravel 13)
-   - **Domain Name:** `apratas925.com`
-   - **Site User:** `apratas925-novo` (defina senha forte de SSH e guarde em gerenciador de senhas)
-   - **PHP Version:** `8.4`
-2. Na aba **Settings** do site `apratas925.com` no CloudPanel, confirme:
-   - **Document Root:** `/home/apratas925-novo/htdocs/apratas925.com/public`
-   - **PHP Version:** `8.4` (`memory_limit = 256M`, `upload_max_filesize = 8M`, `post_max_size = 10M`).
-3. Na aba **Varnish Cache** (se presente no CloudPanel): mantenha **Varnish desativado** inicialmente (a loja utiliza sessões autenticadas, sacola dinâmica, tokens CSRF e links sensíveis `no-store`).
-
-### 2.2 Criar o Banco de Dados Dedicado no CloudPanel
-1. No menu do site `apratas925.com` -> **Databases** -> **Add Database**:
-   - **Database Name:** `apratas925`
-   - **Database User Name:** `apratas925`
-   - **Database User Password:** gere uma senha forte exclusiva (24+ caracteres alfanuméricos, sem espaços ou aspas simples) e anote para o `.env`.
-
-### 2.3 Configurar DNS, Certificado SSL/TLS e Proteção Temporária
-1. No painel DNS onde o domínio `apratas925.com` está registrado:
-   - Registro `A` para `@` -> `72.60.142.2`
-   - Registro `A` (ou `CNAME`) para `www` -> `72.60.142.2` (ou `apratas925.com`)
-2. Aguarde a propagação DNS (`nslookup apratas925.com` deve responder `72.60.142.2`).
-3. No CloudPanel -> site `apratas925.com` -> **SSL/TLS** -> **Actions** -> **New Let's Encrypt Certificate** -> inclua `apratas925.com` e `www.apratas925.com` -> **Create and Install**.
-4. **Proteção temporária durante a homologação:** em **Security** -> **Basic Authentication** do site `apratas925.com` no CloudPanel, habilite temporariamente um usuário/senha HTTP para que apenas você acesse o site enquanto cadastra as joias reais e valida o fluxo antes da abertura pública.
-
----
-
-## 3. Preflight via SSH (Verificação Antes de Instalar)
-
-Conecte-se via SSH **exclusivamente com o usuário do site**:
+- Acesse a VPS como `apratas925-novo`. Use as configurações do próprio site no CloudPanel e preserve a disponibilidade dos demais domínios.
+- Confirme HTTPS, PHP-FPM 8.4 e o document root em `public`. Mantenha Varnish desativado enquanto sessões, sacola e CSRF dependerem das respostas dinâmicas.
+- Confirme Git, Bash, `flock`, utilitários GNU, Composer PHP/PHAR, cliente `mysqldump` compatível, Node 20.19+ na linha 20 ou Node 22.12+ e npm. O PHP precisa das extensões do projeto, XMLReader, cURL com certificados confiáveis e GD com JPEG, PNG e WebP.
+- Deixe `APP_ENV=production`, `APP_DEBUG=false` e `APP_MAINTENANCE_DRIVER=file`. Preserve `APP_KEY`, as credenciais vigentes e `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Use tabelas de cache próprias do site ou o cache em arquivo local.
+- Mantenha `.env` no modo 600. Confirme a gravação pelo usuário do site em `storage/framework` e `bootstrap/cache` e a leitura dos assets públicos pelo Nginx. Corrija a propriedade ou permissão somente do caminho com problema.
+- Antes de confirmar, pare importações, workers ou outros escritores externos da loja e espere requisições e tarefas em andamento terminarem. A manutenção impede novas requisições da aplicação. Mantenha o backup fora do document root.
 
 ```bash
-ssh apratas925-novo@72.60.142.2
-```
-
-Execute os comandos de verificação abaixo e confirme cada resultado antes de prosseguir:
-
-```bash
-# 1. Confirmar usuário atual e caminho base
-whoami
-pwd
-
-# 2. Localizar o binário exato do PHP 8.4 CLI no CloudPanel e checar versão
-which php8.4 || which php
+id -un
+cd /home/apratas925-novo/htdocs/apratas925.com
+pwd -P
+git status --short
+git describe --tags --exact-match
 /usr/bin/php8.4 -v
-
-# 3. Confirmar extensões obrigatórias no PHP 8.4 CLI
-/usr/bin/php8.4 -m | grep -E "pdo_mysql|mbstring|openssl|intl|curl|gd|fileinfo|zip|bcmath|exif|xml|ctype"
-
-# 4. Confirmar suporte a WebP/JPEG/PNG na extensão GD
-/usr/bin/php8.4 -r 'print_r(gd_info());' | grep -E "JPEG|PNG|WebP"
-
-# 5. Confirmar Composer, Node.js, npm, Git e espaço em disco
-composer --version
 node -v
-npm -v
-git --version
-df -h /home/apratas925-novo
-
-# 6. Inspecionar o diretório do site (NÃO presuma que está vazio!)
-ls -la /home/apratas925-novo/htdocs/apratas925.com
+df -h . /home/apratas925-novo
 ```
 
-**Resultados esperados no preflight:**
-- `whoami` retorna `apratas925-novo`.
-- `/usr/bin/php8.4 -v` retorna `PHP 8.4.x` (use sempre `/usr/bin/php8.4` em todos os comandos `artisan` e `composer` para não executar acidentalmente outra versão global de PHP instalada na VPS).
-- `JPEG Support => 1`, `PNG Support => 1`, `WebP Support => 1`.
-- **Sobre o diretório `/home/apratas925-novo/htdocs/apratas925.com`:** o CloudPanel normalmente cria a pasta com um arquivo `index.php` ou pasta `public/` padrão de boas-vindas. **Nunca apague cegamente se houver arquivos desconhecidos** — faça backup preventivo antes conforme o Passo 4.1.
+## Bootstrap seguro a partir da v0.3.1
 
----
+Execute o bloco na VPS como usuário do site. Cole o **SHA completo do commit** informado na entrega da release. Para as próximas atualizações, substitua `v0.3.2` pela tag desejada e use o SHA correspondente.
 
-## 4. Primeira Implantação Passo a Passo
-
-### 4.1 Preparar o diretório com segurança e baixar a tag homologada
+O bootstrap baixa a tag para um repositório temporário privado, confere o objeto anotado, o commit, a versão declarada e a sintaxe do script. O preparo deixa a árvore e as referências do site intactas. A cópia temporária fica na home privada.
 
 ```bash
-cd /home/apratas925-novo/htdocs
+(
+    set -Eeuo pipefail
+    umask 077
+    test "$(id -u)" -ne 0
+    test "$(id -un)" = apratas925-novo
+    cd /home/apratas925-novo/htdocs/apratas925.com
+    tag=v0.3.2
+    read -r -p "SHA completo do commit publicado para $tag: " expected_sha
+    [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+    [[ "$expected_sha" =~ ^[0-9a-f]{40}$ ]]
 
-# Se a pasta apratas925.com já existir com arquivos padrão do CloudPanel, guarde um backup datado na home do usuário:
-if [ -d "apratas925.com" ] && [ "$(ls -A apratas925.com)" ]; then
-    mkdir -p ~/backups/pre-deploy-$(date +%Y%m%d-%H%M%S)
-    cp -a apratas925.com/. ~/backups/pre-deploy-$(date +%Y%m%d-%H%M%S)/
-fi
+    tmp=$(mktemp -d /home/apratas925-novo/.deploy-bootstrap.XXXXXXXX)
+    ref="refs/tags/$tag"
+    git init --bare --quiet "$tmp/repo"
+    git -C "$tmp/repo" -c credential.helper= fetch --no-tags \
+        https://github.com/rayhenrique/apratas925.git "$ref:$ref"
+    test "$(git -C "$tmp/repo" for-each-ref --format='%(objecttype) %(*objecttype) %(tag)' "$ref")" = "tag commit $tag"
+    test "$(git -C "$tmp/repo" rev-parse "$ref^{commit}")" = "$expected_sha"
+    git -C "$tmp/repo" merge-base --is-ancestor "$(git rev-parse HEAD)" "$expected_sha"
+    git -C "$tmp/repo" show "$expected_sha:resources/releases.json" |
+        /usr/bin/php8.4 -r 'exit((json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR)["current_version"] ?? "") === $argv[1] ? 0 : 1);' "$tag"
+    git -C "$tmp/repo" show "$expected_sha:deploy.sh" > "$tmp/deploy.sh"
+    test "$(git -C "$tmp/repo" hash-object "$tmp/deploy.sh")" = "$(git -C "$tmp/repo" rev-parse "$expected_sha:deploy.sh")"
+    bash -n "$tmp/deploy.sh"
 
-# Caso ainda não seja um repositório Git desta aplicação:
-# Remova apenas o placeholder inicial após confirmar no ls -la que só há o template vazio do CloudPanel,
-# ou clone em pasta temporária e mova para apratas925.com:
-git clone https://github.com/rayhenrique/apratas925.git apratas925.com-release
-rm -rf apratas925.com/* apratas925.com/.[!.]* 2>/dev/null || true
-mv apratas925.com-release/.git apratas925.com/
-mv apratas925.com-release/* apratas925.com/
-mv apratas925.com-release/.[!.]* apratas925.com/ 2>/dev/null || true
-rmdir apratas925.com-release
-
-cd /home/apratas925-novo/htdocs/apratas925.com
-
-# Fazer checkout explícito da tag homologada v0.2.0
-git fetch --tags origin
-git checkout v0.2.0
+    DEPLOY_EXPECTED_SHA="$expected_sha" bash "$tmp/deploy.sh" "$tag" --dry-run
+    DEPLOY_EXPECTED_SHA="$expected_sha" bash "$tmp/deploy.sh" "$tag"
+)
 ```
 
-**Verificação esperada:** `git describe --tags --exact-match` deve responder `v0.2.0`.
+O dry-run só consulta o ambiente, o banco local e o GitHub. Os arquivos temporários acima pertencem ao preparo do bootstrap. Se a tag ainda estiver ausente no site, o deploy compara ancestralidade, metadados e conteúdo após buscar o objeto e antes do checkout. Digite a tag exata para confirmar.
 
----
-
-### 4.2 Instalar dependências PHP e compilar os assets frontend
+## Uso com deploy.sh instalado
 
 ```bash
 cd /home/apratas925-novo/htdocs/apratas925.com
-
-# Instalar dependências de produção conforme composer.lock usando PHP 8.4
-/usr/bin/php8.4 $(which composer) install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-
-# Instalar pacotes npm exatamente conforme package-lock.json e compilar o bundle Vite
-npm ci
-npm run build
-
-# Garantir que não exista arquivo de hot-reload local
-rm -f public/hot
+bash deploy.sh --help
+bash deploy.sh v0.3.2 --dry-run
+bash deploy.sh v0.3.2
 ```
 
-**Verificação esperada:** o comando `ls -la public/build/manifest.json` mostra o arquivo gerado com sucesso.
+O script trava o diretório, bloqueia downgrade e exige árvore limpa e HEAD na tag anotada da versão instalada. Também confere o banco, o espaço e `public/storage`. Para retomar após corrigir uma falha, é possível executar a mesma tag e preservar o backup original.
 
----
+Após confirmação, o script ativa a manutenção e grava o backup. Em seguida, busca exclusivamente a tag escolhida, confere os SHAs, instala os lockfiles, compila o Vite, limpa a configuração e executa migrations incrementais. Antes de liberar, valida o ambiente, as migrations, o manifesto Vite e seus arquivos, o link das fotos e a versão. A implantação mantém `.env`, catálogo, estoque, fotos e pedidos. A recuperação de fotos tem operação separada.
 
-### 4.3 Configurar o `.env` de Produção e gerar a `APP_KEY` (somente na 1ª instalação)
+## Backup, falhas e recuperação operacional
+
+Cada tentativa confirmada recebe um diretório privado com o dump comprimido, o arquivo do storage público, `env.backup`, `previous-tag`, `previous-sha`, `SHA256SUMS` e `deploy.log`. O dump usa uma transação consistente InnoDB. O arquivo do storage é comparado com a origem ainda em manutenção. O log inclui etapas e resultado, com a saída bruta das ferramentas suprimida para proteger credenciais e dados.
+
+Após falha em manutenção, consulte o log e mantenha a loja fechada durante o diagnóstico. Preserve o primeiro backup válido. No diretório de backup indicado, confira:
+
+```bash
+sha256sum -c SHA256SUMS
+gzip -t db-apratas925.sql.gz
+tar -tzf storage-public.tar.gz >/dev/null
+cat previous-tag previous-sha
+```
+
+Se a falha impedir o uso do Artisan, o script mantém o marcador do Laravel em arquivo. Se o marcador falhar, bloqueie o acesso pelo CloudPanel até corrigir a situação. Corrigida a causa, execute a tag validada novamente.
+
+1. Antes de restaurar, preserve um snapshot da situação atual. Copie backups para armazenamento externo privado e teste periodicamente a restauração em ambiente isolado.
+2. Se o banco ainda for compatível com a versão anterior, o operador pode voltar somente o código para o SHA anterior, com o site em manutenção. Confira o SHA com `previous-tag` e repita instalação pelos lockfiles, build, caches e homologação antes de liberar.
+3. Se migrations incompatíveis já tiverem sido aplicadas, restaure banco e fotos em um ambiente separado. Compare pedidos, estoque e cadastros posteriores ao snapshot e planeje a reconciliação antes de trocar a instalação ativa. Use `env.backup` apenas para recuperar os mesmos segredos, sob autorização do operador.
+4. Libere a manutenção somente após conferência. A atualização usa migrations incrementais. Seeder, reconstrução de banco, limpeza destrutiva da árvore, rollback destrutivo automático e importação automática ficam fora do procedimento.
+
+## Primeira instalação em um site vazio
+
+No CloudPanel, prepare site, DNS, certificado TLS, usuário dedicado e banco vazio. Se houver arquivos no diretório, inventarie e arquive-os separadamente antes de escolher um diretório realmente vazio.
+
+Depois de clonar, confira a tag anotada e compare seu commit ao SHA publicado. Faça checkout destacado, instale Composer com `/usr/bin/php8.4`, execute `npm ci --include=dev` e `npm run build`. Crie o primeiro `.env` privado a partir de `.env.production.example` e gere a chave apenas se a loja nunca teve `APP_KEY`. Execute `/usr/bin/php8.4 artisan migrate --force` e `/usr/bin/php8.4 artisan storage:link`. Crie o primeiro administrador com `/usr/bin/php8.4 artisan app:create-admin`. Informe WhatsApp e frete no painel, configure SMTP e gere os caches de configuração, rotas e views depois da validação.
+
+No cron do próprio site, execute a cada minuto e confira a expiração de reservas com `/usr/bin/php8.4 artisan schedule:list`.
+
+```bash
+cd /home/apratas925-novo/htdocs/apratas925.com && /usr/bin/php8.4 artisan schedule:run >/dev/null 2>&1
+```
+
+## Nginx, logs e conferência final
+
+No vhost da loja, exponha apenas a pasta `public`. Negue arquivos ocultos, salvo a exceção para validação de certificado. Bloqueie scripts em `/storage` antes das regras PHP e confirme que o FastCGI limpa `HTTP_PROXY`. Use apenas proxies efetivamente confiáveis na configuração de `TrustProxies`.
+
+Configure os logs do vhost para omitir tokens dos caminhos `/pedidos/acompanhar/…` e `/redefinir-senha/…`, query strings e cabeçalhos que possam repeti-los. Encaminhe ajustes de contexto global do Nginx ao responsável pelo servidor. Mantenha logs privados e com rotação. Na implantação inicial, use Basic Auth no próprio site para homologar.
+
+Após o deploy, confira HTTPS, Home, imagens, catálogo, sacola e painel. Verifique que `/.env` retorna 403 ou 404 e que a versão aparece somente no painel. Confirme cron, SMTP e WhatsApp. Faça pedidos de homologação com autorização e confira a devolução de estoque ao cancelar.
+
+## Recuperação seletiva de imagens em produção
+
+Use o CSV e XML originais e o relatório privado da última retomada. Prepare um backup privado do banco e do storage antes da gravação. Transfira os arquivos por SSH para a home privada do usuário do site. A inspeção abaixo baixa e verifica apenas os originais pendentes e gera um relatório. Acrescente `--uploads="$HOME/woocommerce-private/uploads"` se houver uma cópia local dos anexos.
 
 ```bash
 cd /home/apratas925-novo/htdocs/apratas925.com
-cp .env.production.example .env
-chmod 600 .env
+wc_args=(
+    --csv="$HOME/woocommerce-private/produtos.csv"
+    --xml="$HOME/woocommerce-private/wordpress.xml"
+    --report="$HOME/woocommerce-private/pendencias.jsonl"
+)
+/usr/bin/php8.4 artisan catalog:recover-woocommerce-images "${wc_args[@]}"
+/usr/bin/php8.4 artisan catalog:recover-woocommerce-images "${wc_args[@]}" --apply
 ```
 
-Gere a chave criptográfica única da aplicação (**execute este comando APENAS nesta primeira instalação**):
-
-```bash
-/usr/bin/php8.4 artisan key:generate --force
-```
-
-Edite o arquivo `.env` (`nano .env`) e preencha:
-- `DB_PASSWORD=` *(a senha criada no Passo 2.2 para o usuário MySQL `apratas925`)*
-- `MAIL_HOST=`, `MAIL_PORT=`, `MAIL_USERNAME=`, `MAIL_PASSWORD=`, `MAIL_FROM_ADDRESS=` *(credenciais reais do seu servidor SMTP transacional)*
-- `STORE_WHATSAPP_NUMBER=55DD9XXXXXXXX` *(número oficial de atendimento da loja apenas com dígitos, ex.: `5511987654321` — nunca use números fictícios com `0000` ou `999999999`, pois são bloqueados em produção)*
-- Confirme que permanecem exatamente assim nesta etapa inicial:
-  - `APP_ENV=production`
-  - `APP_DEBUG=false`
-  - `APP_URL=https://apratas925.com`
-  - `STORE_SEED_DEMO_CATALOG=false`
-  - `CHECKOUT_WHATSAPP_ENABLED=false` *(será mudado para `true` no Passo 4.7 após validar o painel e o número)*
-  - `CHECKOUT_MERCADO_PAGO_ENABLED=false`
-
-> [!WARNING]
-> **Importante sobre `APP_KEY` e rotação futura:**
-> Guarde uma cópia segura da linha `APP_KEY=base64:...` em seu cofre de senhas e **nunca rode `key:generate` novamente em atualizações futuras**. Embora links de acompanhamento visitante já entregues às clientes continuem funcionando após rotação (pois são validados via `SHA-256` direto no banco), a variável `APP_PREVIOUS_KEYS` do Laravel aplica-se apenas ao `Encrypter` nativo de sessões/cookies e **não** resolve automaticamente a recuperação `HMAC-SHA256` customizada de uma tentativa de checkout visitante que esteja em andamento no exato instante da troca. Se algum dia precisar rotacionar a `APP_KEY` por incidente de segurança, faça isso exclusivamente com o site em manutenção (`artisan down`).
-
----
-
-### 4.4 Ajustar permissões compatíveis com CloudPanel (sem `chmod 777`)
-
-No CloudPanel, o PHP-FPM do site executa com o próprio usuário `apratas925-novo`:
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-
-find . -type d -exec chmod 755 {} \;
-find . -type f -exec chmod 644 {} \;
-chmod -R 775 storage bootstrap/cache
-chmod 600 .env
-```
-
----
-
-### 4.5 Executar migrations incrementais, `StoreSettingSeeder` e `storage:link`
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-
-# Testar conexão com o banco e aplicar todas as migrations de forma incremental
-/usr/bin/php8.4 artisan migrate --force
-
-# Inicializar o registro único de configurações da loja (usa STORE_WHATSAPP_NUMBER do .env)
-/usr/bin/php8.4 artisan db:seed --class=StoreSettingSeeder --force
-
-# Garantir diretório persistente de imagens de produtos e criar o link simbólico public/storage
-mkdir -p storage/app/public/products
-/usr/bin/php8.4 artisan storage:link
-```
-
-**Verificação esperada:** `/usr/bin/php8.4 artisan migrate:status` exibe todas as migrations como `Ran` e `ls -l public/storage` aponta para `.../storage/app/public`.
-
----
-
-### 4.6 Criar a conta administrativa via CLI (`app:create-admin`)
-
-Por segurança, o `AdminUserSeeder` é bloqueado automaticamente quando `APP_ENV=production`. Utilize o comando interativo dedicado (que oculta a digitação da senha e não grava credenciais no histórico do terminal):
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-/usr/bin/php8.4 artisan app:create-admin
-```
-
-Informe interativamente:
-1. Nome completo do administrador;
-2. E-mail administrativo real (não utilizado por outra conta);
-3. Senha forte com **no mínimo 12 caracteres, contendo letras e números** (e confirme a digitação).
-
-**Verificação esperada:** mensagem `Administrador [seu-email] criado com sucesso`.
-
----
-
-### 4.7 Configurar e validar WhatsApp real, SMTP e habilitar o Checkout WhatsApp
-
-1. Acesse `https://apratas925.com/login` no navegador e entre com o administrador recém-criado.
-2. No painel administrativo (`/admin`), confirme:
-   - A abertura do modal de boas-vindas da versão `v0.2.0` e o rodapé lateral exibindo `Versão v0.2.0`;
-   - Em **Configurações** (`/admin/configuracoes`), confira o número oficial de WhatsApp (`55` + DDD + número) e o texto de frete grátis, clicando em **Salvar**.
-3. Teste a recuperação de senha (`/esqueci-minha-senha`) em aba anônima para confirmar que o e-mail via **SMTP real** chega na caixa de entrada sem cair em spam (verifique registros SPF/DKIM no DNS do seu provedor de e-mail).
-4. Após confirmar o número de WhatsApp real e cadastrar ao menos 1 categoria, 1 produto com foto real e 1 variação com estoque:
-   - Edite o `.env` (`nano /home/apratas925-novo/htdocs/apratas925.com/.env`) e altere:
-     ```dotenv
-     CHECKOUT_WHATSAPP_ENABLED=true
-     ```
-   - Mantenha `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
-
----
-
-### 4.8 Agendar o Scheduler no CloudPanel (Cron Job a cada minuto)
-
-A rotina `orders:expire-reservations` libera automaticamente o estoque de reservas não pagas após 24h. Configure no CloudPanel:
-
-1. No CloudPanel -> site `apratas925.com` -> aba **Cron Jobs** -> **Add Cron Job**:
-   - **Template / Schedule:** `* * * * *` (a cada minuto — **Minute:** `*`, **Hour:** `*`, **Day:** `*`, **Month:** `*`, **Weekday:** `*`)
-   - **Command:**
-     ```bash
-     cd /home/apratas925-novo/htdocs/apratas925.com && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
-     ```
-
-**Verificação via SSH:**
-```bash
-/usr/bin/php8.4 /home/apratas925-novo/htdocs/apratas925.com/artisan schedule:list
-```
-Deve listar `* * * * * php artisan orders:expire-reservations`.
-
----
-
-### 4.9 Endurecimento de Nginx (Logs Sanitizados e Arquivos Privados) e `TrustProxies`
-
-No CloudPanel -> site `apratas925.com` -> aba **Vhost**, revise o bloco do site (sem afetar outros vhosts):
-
-1. **Bloqueio de arquivos sensíveis e proibição de execução PHP em `/storage`:** dentro do bloco `server { ... }` do site `apratas925.com`, garanta a presença de:
-   ```nginx
-   location ~ /\.(?!well-known).* {
-       deny all;
-   }
-
-   location ~* ^/storage/.*\.(php|phar|phtml|sh|pl|py|cgi)$ {
-       deny all;
-   }
-   ```
-   E no bloco `location ~ \.php$`: inclua `fastcgi_param HTTP_PROXY "";`.
-
-2. **Sanitização de tokens em Access Logs:** os links `/pedidos/acompanhar/{token}` e `/redefinir-senha/{token}` contêm tokens no caminho da URL. Para não gravá-los em texto puro nos logs de acesso do Nginx, caso utilize log customizado no Nginx do servidor, aplique um `map` no contexto `http` (ou mantenha os logs de acesso com permissão restrita `640` e rotação curta, sem jamais expor logs publicamente):
-   ```nginx
-   map $request_uri $apratas_sanitized_uri {
-       ~^(/pedidos/acompanhar/)[A-Za-z0-9_-]+(.*)$   $1[REDACTED]$2;
-       ~^(/redefinir-senha/)[A-Za-z0-9_-]+(.*)$      $1[REDACTED]$2;
-       default                                       $request_uri;
-   }
-   ```
-   *(Os logs internos da aplicação Laravel em `storage/logs/` já sanitizam tokens, senhas e PII automaticamente.)*
-
-3. **Topologia `TrustProxies` no CloudPanel:**
-   - Na topologia padrão do CloudPanel sem Varnish e sem Cloudflare/Load Balancer externo, o Nginx entrega `$remote_addr` diretamente ao PHP-FPM via FastCGI (`REMOTE_ADDR` real do visitante): **nenhuma alteração em `TrustProxies` é necessária**.
-   - Caso futuramente você ative um proxy reverso local em `127.0.0.1` na frente do Nginx, configure apenas IPs confiáveis específicos (`['127.0.0.1', '::1']`), **nunca** `'*'` se o servidor aceitar conexões diretas, preservando os limites de proteção contra força bruta por IP.
-
----
-
-### 4.10 Compilar Caches de Produção
-
-Sempre que finalizar edições no `.env` ou uma implantação:
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-
-/usr/bin/php8.4 artisan optimize:clear
-/usr/bin/php8.4 artisan config:cache
-/usr/bin/php8.4 artisan route:cache
-/usr/bin/php8.4 artisan view:cache
-```
-
-**Resultados esperados:** `Configuration cached successfully`, `Routes cached successfully` e `Blade templates cached successfully`.
-
----
-
-### 4.11 Configurar Backup Completo e Testar a Restauração
-
-Crie uma pasta privada fora do `htdocs` (`/home/apratas925-novo/backups`, inacessível pela web):
-
-```bash
-mkdir -p /home/apratas925-novo/backups
-chmod 700 /home/apratas925-novo/backups
-```
-
-**Comando manual de backup completo (banco + fotos + `.env`):**
-```bash
-TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-BACKUP_DIR="/home/apratas925-novo/backups/${TIMESTAMP}"
-mkdir -p "${BACKUP_DIR}"
-chmod 700 "${BACKUP_DIR}"
-
-# 1. Dump consistente do MySQL sem travar tabelas InnoDB (solicitará a senha do banco)
-mysqldump --single-transaction --quick --routines -h 127.0.0.1 -P 3306 -u apratas925 -p apratas925 | gzip > "${BACKUP_DIR}/db-apratas925.sql.gz"
-
-# 2. Cópia das fotografias enviadas no painel
-tar -czf "${BACKUP_DIR}/storage-public.tar.gz" -C /home/apratas925-novo/htdocs/apratas925.com/storage/app/public .
-
-# 3. Cópia protegida do .env (contém APP_KEY)
-cp /home/apratas925-novo/htdocs/apratas925.com/.env "${BACKUP_DIR}/env.backup"
-chmod 600 "${BACKUP_DIR}/env.backup"
-
-ls -lh "${BACKUP_DIR}"
-```
-
-- Copie periodicamente os arquivos gerados em `~/backups` para armazenamento externo seguro fora da VPS (além dos backups automáticos do CloudPanel/Hostinger).
-- **Teste obrigatório de restauração:** valide ao menos uma vez a descompactação (`gunzip -t db-apratas925.sql.gz` e `tar -tzf storage-public.tar.gz`) e restaure em banco temporário de teste para comprovar que o dump é íntegro antes do lançamento.
-
----
-
-### 4.12 Smoke Tests e Liberação para o Público
-
-Com a proteção Basic Auth ainda ativa, valide ponta a ponta:
-- [ ] `https://apratas925.com` abre com cadeado HTTPS válido, estilos e imagens carregando sem erros no console.
-- [ ] `https://apratas925.com/.env` retorna **403 / 404** (nunca exibe conteúdo).
-- [ ] `https://apratas925.com/_design-system` retorna **404** em produção.
-- [ ] `https://apratas925.com/ajuda` e `https://apratas925.com/sitemap.xml` carregam normalmente e não exibem versão do sistema.
-- [ ] Realizar 1 pedido de teste completo em celular real (iOS/Android e abertura via link no Instagram/WhatsApp), confirmar abertura da mensagem no WhatsApp oficial da loja, cancelar o pedido de teste em `/admin/pedidos` e verificar retorno automático da unidade ao estoque.
-- [ ] Tudo aprovado: desative o **Basic Authentication** em **Security** no CloudPanel para abrir a loja ao público.
-
----
-
-## 5. Procedimento de Atualizações Futuras (Por Tags Git)
-
-O proprietário confirmou a implantação manual da v0.2.0. A atualização manual prevista segue diretamente para `v0.3.1`. O [roteiro](docs/TASKS.md) reúne as verificações operacionais pendentes.
-
-A atualização direta executa as migrations incrementais das duas versões. Confirme que PHP 8.4 tem XMLReader, GD com WebP e cURL com certificados confiáveis. Preserve o banco e o armazenamento persistente antes de importar e mantenha `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Depois de atualizar pela tag `v0.3.1`, use `--curated` conforme o [guia de importação](docs/WOOCOMMERCE-IMPORT.md).
-
-Sempre que uma nova versão homologada (ex.: `v0.3.0`) for publicada no GitHub com sua respectiva tag Git, siga exatamente esta ordem via SSH com o usuário `apratas925-novo`:
-
-### 5.1 Identificar versão atual, checar integridade local e fazer backup
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-
-# 1. Conferir tag atualmente instalada e buscar novas tags do GitHub
-git describe --tags --always
-git fetch --tags origin
-git tag -l --sort=-v:refname | head -n 5
-
-# 2. Verificar se não há alterações manuais inesperadas em arquivos rastreados
-git status
-```
-> Se `git status` apontar arquivos rastreados modificados manualmente no servidor, inspecione com `git diff` antes de prosseguir (**nunca execute `git reset --hard` nem `git clean -fd`**, pois `git clean -fd` com flags erradas pode afetar arquivos não rastreados).
-
-Execute o bloco de **Backup Completo da Seção 4.11** antes de continuar.
-
-### 5.2 Ativar manutenção, atualizar pela tag, compilar e migrar
-
-Substitua `vX.Y.Z` abaixo pela nova tag publicada (ex.: `v0.3.0`):
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-
-# 1. Colocar a loja brevemente em modo de manutenção (retorna 503 amigável)
-/usr/bin/php8.4 artisan down
-
-# 2. Atualizar o código para a nova tag homologada (preserva .env, APP_KEY, banco e storage/app/public)
-git checkout vX.Y.Z
-
-# 3. Instalar dependências exatas dos lockfiles e recompilar os assets
-/usr/bin/php8.4 $(which composer) install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-npm ci
-npm run build
-rm -f public/hot
-
-# 4. Aplicar apenas migrations novas (incrementais)
-/usr/bin/php8.4 artisan migrate --force
-
-# 5. Limpar e reconstruir todos os caches de produção
-/usr/bin/php8.4 artisan optimize:clear
-/usr/bin/php8.4 artisan config:cache
-/usr/bin/php8.4 artisan route:cache
-/usr/bin/php8.4 artisan view:cache
-
-# 6. Retirar a loja de manutenção
-/usr/bin/php8.4 artisan up
-```
-
-### 5.3 Verificação pós-atualização
-1. Acesse `https://apratas925.com` e uma página de produto para confirmar carregamento normal.
-2. Acesse `https://apratas925.com/admin`:
-   - Confirme no rodapé da barra lateral a nova versão (`Versão vX.Y.Z`);
-   - Caso a versão possua novidades administrativas (`show_modal: true`), o modal de atualização será apresentado automaticamente no Dashboard.
-
----
-
-A recuperação seletiva da v0.3.2 usa os arquivos originais e o relatório privado de pendências. Faça backup do banco e das fotos antes de usar `--apply`. Consulte os limites e os passos no [guia de importação](docs/WOOCOMMERCE-IMPORT.md#recuperação-seletiva-de-fotos).
-
-## 6. Procedimento de Rollback Seguro
-
-Caso identifique falha grave imediatamente após atualizar para `vX.Y.Z`:
-
-### Caso A — A atualização NÃO alterou estrutura de banco (sem novas migrations)
-Basta retornar o código e os assets para a tag anterior (ex.: `v0.2.0`):
-
-```bash
-cd /home/apratas925-novo/htdocs/apratas925.com
-/usr/bin/php8.4 artisan down
-
-git checkout v0.2.0
-/usr/bin/php8.4 $(which composer) install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-npm ci
-npm run build
-
-/usr/bin/php8.4 artisan optimize:clear
-/usr/bin/php8.4 artisan config:cache
-/usr/bin/php8.4 artisan route:cache
-/usr/bin/php8.4 artisan view:cache
-
-/usr/bin/php8.4 artisan up
-```
-
-### Caso B — A atualização executou migrations incompatíveis com a versão anterior
-> [!IMPORTANT]
-> Comandos destrutivos como `migrate:rollback`, `migrate:reset` e `migrate:fresh` são **propositalmente bloqueados em `APP_ENV=production`** pela aplicação para impedir perda acidental de pedidos ou clientes.
-
-1. Mantenha a aplicação em manutenção (`/usr/bin/php8.4 artisan down`).
-2. Se nenhuma venda nova ocorreu desde o início da manutenção, restaure o dump do banco criado imediatamente antes da atualização (`zcat ~/backups/<TIMESTAMP>/db-apratas925.sql.gz | mysql -h 127.0.0.1 -P 3306 -u apratas925 -p apratas925`) e execute o **Caso A** para voltar à tag anterior.
-3. Se já houve pedidos novos após a atualização, mantenha `artisan down` para proteger o estoque e publique uma tag corretiva incremental (`vX.Y.Z+1`) compatível com o banco atual, preservando 100% dos pedidos registrados.
+Confirme a gravação após revisar o relatório. Um retorno diferente de zero acompanhado de resumo pode indicar fotos ainda bloqueadas pelos limites de segurança. A recuperação fica restrita às fotos pendentes e preserva a publicação, as galerias revisadas e a foto principal existente. Veja o [guia de importação](docs/WOOCOMMERCE-IMPORT.md#recuperação-seletiva-de-fotos).

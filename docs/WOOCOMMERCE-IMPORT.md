@@ -2,27 +2,9 @@
 
 A loja vende exclusivamente joias em Prata 925 com preço fixo por unidade. Use o CSV de produtos simples WooCommerce em UTF-8 e o XML do WordPress da mesma loja. Se houver cópia de `wp-content/uploads`, mantenha a estrutura de pastas.
 
-## Implantação direta da v0.2.0 para a v0.3.1
+## Atualização da loja
 
-A v0.2.0 foi implantada pelo proprietário. Siga as verificações e o backup com restauração testada do [guia de deploy](../DEPLOY.md). Entre como o usuário exclusivo do site, preserve o `.env` e a `APP_KEY` e confira `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Na raiz da aplicação, execute os comandos em ordem. Interrompa a atualização em caso de erro.
-
-```bash
-git status --short
-git fetch --tags origin
-git cat-file -t v0.3.1
-/usr/bin/php8.4 artisan down
-git switch --detach v0.3.1
-/usr/bin/php8.4 "$(command -v composer)" install --no-dev --optimize-autoloader --no-interaction
-npm ci
-npm run build
-/usr/bin/php8.4 artisan migrate --force
-/usr/bin/php8.4 artisan config:cache
-/usr/bin/php8.4 artisan route:cache
-/usr/bin/php8.4 artisan view:cache
-/usr/bin/php8.4 artisan up
-```
-
-A saída de `git status --short` deve estar vazia e o tipo da tag deve ser `tag`. As duas migrations de importação são aplicadas diretamente nesse processo.
+Para atualizar da v0.3.1 para a v0.3.2, siga o [bootstrap e deploy por tag](../DEPLOY.md#bootstrap-seguro-a-partir-da-v031). A importação e a recuperação de fotos são operações separadas da atualização.
 
 ## Transferência privada
 
