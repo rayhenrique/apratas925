@@ -1,2 +1,14 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /carrinho
+Disallow: /checkout
+Disallow: /minha-conta
+Disallow: /pedidos/
+Disallow: /login
+Disallow: /cadastro
+Disallow: /esqueci-minha-senha
+Disallow: /redefinir-senha
+Disallow: /_design-system
+
+Sitemap: /sitemap.xml

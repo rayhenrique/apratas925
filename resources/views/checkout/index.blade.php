@@ -183,6 +183,7 @@
                                 :value="$user?->phone"
                                 ::value="phone"
                                 @input="handlePhoneInput($event)"
+                                @keydown="handlePhoneKeydown($event)"
                                 maxlength="16"
                                 required
                                 autocomplete="tel"
@@ -211,6 +212,7 @@
                                     label="CEP"
                                     ::value="zip"
                                     @input="handleZipInput($event)"
+                                    @keydown="handleZipKeydown($event)"
                                     maxlength="9"
                                     required
                                     autocomplete="postal-code"

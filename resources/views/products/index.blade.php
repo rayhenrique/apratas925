@@ -28,10 +28,58 @@
         ?: 'Explore anéis, correntes, brincos, pulseiras e pingentes em Prata 925 legítima com estoque real por variação e Frete Grátis para Todo o Brasil.';
 
     $shippingLabel = trim((string) ($storeSettings?->free_shipping_label ?: config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil')));
+
+    $shouldNoIndex = $searchQuery !== ''
+        || $selectedSort !== 'destaque'
+        || ($selectedCategorySlug !== '' && $activeCategory === null);
+
+    $canonicalParams = array_filter([
+        'categoria' => $activeCategory?->slug,
+        'page' => (! $shouldNoIndex && $products->currentPage() > 1) ? $products->currentPage() : null,
+    ]);
+    $canonicalUrl = route('products.index', $canonicalParams);
+
+    $breadcrumbItems = [
+        [
+            '@type' => 'ListItem',
+            'position' => 1,
+            'name' => 'Início',
+            'item' => route('home'),
+        ],
+        [
+            '@type' => 'ListItem',
+            'position' => 2,
+            'name' => 'Catálogo',
+            'item' => route('products.index'),
+        ],
+    ];
+
+    if ($activeCategory !== null) {
+        $breadcrumbItems[] = [
+            '@type' => 'ListItem',
+            'position' => 3,
+            'name' => $activeCategory->name,
+            'item' => route('products.index', ['categoria' => $activeCategory->slug]),
+        ];
+    }
+
+    $catalogStructuredData = [
+        '@context' => 'https://schema.org',
+        '@type' => 'BreadcrumbList',
+        'itemListElement' => $breadcrumbItems,
+    ];
 @endphp
 
 @section('title', $pageTitle)
 @section('meta_description', $pageDescription)
+@section('canonical', $canonicalUrl)
+@if ($shouldNoIndex)
+    @section('robots', 'noindex, follow')
+@else
+    @push('structured_data')
+        <script type="application/ld+json">{!! json_encode($catalogStructuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+    @endpush
+@endif
 
 @section('content')
     <div
@@ -310,7 +358,7 @@
                     >
                         @foreach ($products as $index => $product)
                             <div data-anim-item class="min-w-0">
-                                <x-product-card :product="$product" :priority="$index < 4" />
+                                <x-product-card :product="$product" :priority="$index < 2" />
                             </div>
                         @endforeach
                     </div>
@@ -361,6 +409,7 @@
                     </div>
                     <button
                         type="button"
+                        data-autofocus
                         @click="close()"
                         aria-label="Fechar filtros"
                         class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen"

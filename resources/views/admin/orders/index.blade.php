@@ -93,7 +93,12 @@
                             </td>
                             <td class="px-5 py-3.5 text-graphite">{{ $order->checkout_channel->label() }}</td>
                             <td class="px-5 py-3.5">
-                                <x-order.status-badge :status="$order->status" />
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <x-order.status-badge :status="$order->status" />
+                                    @if (in_array($order->status->value, ['awaiting_whatsapp', 'pending_payment'], true) && $order->reserved_until && $order->reserved_until->isPast())
+                                        <x-ui.badge variant="sold-out">Reserva vencida</x-ui.badge>
+                                    @endif
+                                </div>
                             </td>
                             <td class="price-tabular px-5 py-3.5 font-medium text-ink">
                                 R$ {{ number_format((float) $order->total_amount, 2, ',', '.') }}

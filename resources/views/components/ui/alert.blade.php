@@ -13,7 +13,7 @@
             'wrapper' => 'border-status-low-border bg-status-low-bg text-status-low',
             'role' => 'status',
         ],
-        'error' => [
+        'error', 'danger' => [
             'wrapper' => 'border-status-soldout-border bg-status-soldout-bg text-status-soldout',
             'role' => 'alert',
         ],
@@ -39,7 +39,7 @@
                 <path d="M12 9v4" />
                 <path d="M12 17h.01" />
             </svg>
-        @elseif ($variant === 'error')
+        @elseif (in_array($variant, ['error', 'danger'], true))
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <path d="m15 9-6 6" />

@@ -14,10 +14,132 @@
 
     $pageMetaDescription = trim((string) ($product->short_description ?: $product->description))
         ?: "{$product->name} em Prata {$product->material_purity} legítima na A. Pratas 925 com {$shippingLabel}.";
+
+    $canonicalUrl = route('products.show', $product->slug);
+    $brandName = 'A. Pratas 925';
+
+    $freeShippingSchema = [
+        '@type' => 'OfferShippingDetails',
+        'shippingRate' => [
+            '@type' => 'MonetaryAmount',
+            'value' => '0.00',
+            'currency' => 'BRL',
+        ],
+        'shippingDestination' => [
+            '@type' => 'DefinedRegion',
+            'addressCountry' => 'BR',
+        ],
+    ];
+
+    $schemaOffers = $variantOptions
+        ->map(fn (array $variant): array => [
+            '@type' => 'Offer',
+            'sku' => $variant['sku'],
+            'name' => "{$product->name} — {$variant['label']}",
+            'priceCurrency' => 'BRL',
+            'price' => $variant['price'],
+            'availability' => 'https://schema.org/'.($variant['in_stock'] ? 'InStock' : 'OutOfStock'),
+            'itemCondition' => 'https://schema.org/NewCondition',
+            'url' => $canonicalUrl,
+            'shippingDetails' => $freeShippingSchema,
+        ])
+        ->values()
+        ->all();
+
+    if ($schemaOffers === []) {
+        $schemaOffers = [[
+            '@type' => 'Offer',
+            'sku' => $product->slug,
+            'name' => $product->name,
+            'priceCurrency' => 'BRL',
+            'price' => number_format((float) $product->base_price, 2, '.', ''),
+            'availability' => 'https://schema.org/OutOfStock',
+            'itemCondition' => 'https://schema.org/NewCondition',
+            'url' => $canonicalUrl,
+            'shippingDetails' => $freeShippingSchema,
+        ]];
+    }
+
+    $productSchema = [
+        '@type' => 'Product',
+        '@id' => $canonicalUrl.'#product',
+        'name' => $product->name,
+        'description' => $pageMetaDescription,
+        'sku' => $initialVariant['sku'] ?? $product->slug,
+        'material' => "Prata {$product->material_purity}",
+        'brand' => [
+            '@type' => 'Brand',
+            'name' => $brandName,
+        ],
+        'url' => $canonicalUrl,
+        'offers' => count($schemaOffers) === 1 ? $schemaOffers[0] : $schemaOffers,
+    ];
+
+    if ($product->category !== null) {
+        $productSchema['category'] = $product->category->name;
+    }
+
+    if ($galleryImages->isNotEmpty()) {
+        $productSchema['image'] = $galleryImages
+            ->map(fn (array $img): string => url($img['url']))
+            ->values()
+            ->all();
+    }
+
+    $breadcrumbSchemaItems = [
+        [
+            '@type' => 'ListItem',
+            'position' => 1,
+            'name' => 'Início',
+            'item' => route('home'),
+        ],
+        [
+            '@type' => 'ListItem',
+            'position' => 2,
+            'name' => 'Catálogo',
+            'item' => route('products.index'),
+        ],
+    ];
+
+    if ($product->category !== null) {
+        $breadcrumbSchemaItems[] = [
+            '@type' => 'ListItem',
+            'position' => 3,
+            'name' => $product->category->name,
+            'item' => route('products.index', ['categoria' => $product->category->slug]),
+        ];
+    }
+
+    $breadcrumbSchemaItems[] = [
+        '@type' => 'ListItem',
+        'position' => count($breadcrumbSchemaItems) + 1,
+        'name' => $product->name,
+        'item' => $canonicalUrl,
+    ];
+
+    $pdpStructuredData = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            $productSchema,
+            [
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => $breadcrumbSchemaItems,
+            ],
+        ],
+    ];
 @endphp
 
 @section('title', "{$product->name} — A. Pratas 925")
 @section('meta_description', $pageMetaDescription)
+@section('canonical', $canonicalUrl)
+@section('og_type', 'product')
+@if ($galleryImages->isNotEmpty())
+    @section('og_image', url($galleryImages->first()['url']))
+@endif
+
+@push('structured_data')
+    <script type="application/ld+json">{!! json_encode($pdpStructuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+@endpush
 
 @section('content')
     <div
@@ -65,6 +187,8 @@
                                     :alt="activeImage?.alt || '{{ $firstImage['alt'] }}'"
                                     src="{{ $firstImage['url'] }}"
                                     alt="{{ $firstImage['alt'] }}"
+                                    width="800"
+                                    height="1000"
                                     loading="eager"
                                     fetchpriority="high"
                                     class="h-full w-full object-cover object-center transition-opacity duration-300"
@@ -117,11 +241,13 @@
                                         :aria-pressed="(activeImageIndex === {{ $index }}).toString()"
                                         :class="activeImageIndex === {{ $index }} ? 'border-ink ring-1 ring-ink' : 'border-hairline hover:border-silver opacity-80 hover:opacity-100'"
                                         aria-label="Ver imagem {{ $index + 1 }} de {{ $galleryImages->count() }}"
-                                        class="relative aspect-[4/5] min-h-[44px] w-20 shrink-0 overflow-hidden rounded-[4px] border bg-media transition sm:w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                        class="relative aspect-[4/5] min-h-[44px] w-20 shrink-0 overflow-hidden rounded-[4px] border bg-media transition-[border-color,opacity] duration-200 sm:w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                     >
                                         <img
                                             src="{{ $image['url'] }}"
                                             alt="{{ $image['alt'] }}"
+                                            width="160"
+                                            height="200"
                                             loading="lazy"
                                             decoding="async"
                                             x-on:error="markImageFailed({{ $index }})"

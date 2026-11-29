@@ -283,6 +283,7 @@
 
     {{-- Diálogo Acessível de Confirmação de Operações Críticas (SSR funciona sem JS) --}}
     <div
+        id="admin-confirm-dialog"
         x-show="confirmOpen"
         x-cloak
         class="fixed inset-0 z-[60] flex items-center justify-center p-4"
@@ -305,10 +306,10 @@
 
         <div
             x-show="confirmOpen"
-            x-transition:enter="transition duration-180 ease-[var(--ease-editorial)]"
+            x-transition:enter="transition-[transform,opacity] duration-180 ease-[var(--ease-editorial)]"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition duration-120 ease-out"
+            x-transition:leave="transition-[transform,opacity] duration-120 ease-out"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
             class="relative z-10 w-full max-w-md rounded-[4px] border border-hairline bg-surface p-6 shadow-[var(--shadow-editorial-modal)]"
@@ -317,7 +318,7 @@
             <p id="admin-confirm-message" class="mt-2 text-sm leading-relaxed text-graphite" x-text="confirmMessage"></p>
 
             <div class="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-                <x-ui.button type="button" variant="secondary" @click="cancelConfirm()">
+                <x-ui.button type="button" variant="secondary" data-autofocus @click="cancelConfirm()">
                     Cancelar
                 </x-ui.button>
                 <button

@@ -36,7 +36,7 @@
   - [ ] **Etapa Futura VPS — Mercado Pago**
     - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
 
-- [ ] **Fase 5: Views Blade, Design Editorial Mobile-First, Alpine.js e GSAP**
+- [x] **Fase 5: Views Blade, Design Editorial Mobile-First, Alpine.js e GSAP**
   - [x] **Fase 5A — Foundation / Design System**
     - [x] Revisar e instalar no escopo do workspace (`.agents/skills/` + `skills-lock.json`) as 7 Agent Skills de `emilkowalski/skills` (`emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `review-animations`, `mobile-native`, `break-ui`) e registrar diretrizes seletivas em `AGENTS.md`.
     - [x] Instalar `alpinejs` e `gsap` via npm, configurar carregamento otimizado de `Playfair Display` + `Inter` no Vite (`laravel-vite-plugin/fonts`), tokens centralizados via Tailwind CSS v4 `@theme` (`resources/css/app.css`), `resources/js/animations.js` (`ScrollTrigger` + `prefers-reduced-motion`) e `resources/js/app.js` (Alpine.js somente UI).
@@ -49,11 +49,11 @@
     - [x] Aplicar o Design System editorial nas views de carrinho (`/carrinho`), checkout WhatsApp (`/checkout`), acompanhamento visitante (`/pedidos/acompanhar/{token}`), autenticação e área do cliente (`/minha-conta/pedidos`), mantendo Mercado Pago oculto enquanto `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
   - [x] **Fase 5E — Painel Administrativo**
     - [x] Refinar as views do painel `/admin` com os componentes do Design System editorial (dashboard, categorias, produtos/imagens, variações/estoque, pedidos/rastreio e configurações).
-  - [ ] **Fase 5F — Auditoria Visual e Performance Frontend**
-    - [ ] Validar responsividade real (`375`, `390`, `430`, `768`, `1440px`), acessibilidade, teclado, `prefers-reduced-motion`, WebView mobile, Core Web Vitals/bundle e captura de screenshots finais.
-    - [ ] Refinamento do Hero, equilíbrio da vitrine desktop, legibilidade do header e validação com fotografias reais.
-    - [ ] Corrigir inconsistência entre ordenação por `base_price` e preço efetivo mínimo exibido no catálogo.
-    - [ ] Otimizar consultas redundantes do `StorefrontLayoutComposer`, refinar máscaras com colagem/cursor e implementar retenção/restauração de foco nos overlays.
+  - [x] **Fase 5F — Auditoria Visual e Performance Frontend**
+    - [x] Validar responsividade real (`375`, `390`, `430`, `768`, `1440px`), acessibilidade WCAG 2.2 AA, teclado, `prefers-reduced-motion`, fluxo sem JS, SEO/JSON-LD (`/sitemap.xml`, `robots.txt`), Core Web Vitals laboratoriais/bundle (code-splitting de GSAP) e captura de screenshots finais em Chrome isolado (`docs/FRONTEND-AUDIT.md`; homologação em WebView nativa de aparelho físico e aprovação visual humana com fotos definitivas registradas para a etapa de VPS).
+    - [x] Refinamento do Hero, equilíbrio da vitrine desktop, legibilidade/centralização simétrica do header e validação laboratorial com fixtures fotográficas sintéticas em `testing` + fallback `A.925`.
+    - [x] Corrigir inconsistência entre ordenação por `base_price` e preço efetivo mínimo exibido no catálogo (`EFFECTIVE_MIN_PRICE_SQL` alinhado ao `<x-product-card />`).
+    - [x] Otimizar consultas redundantes do `StorefrontLayoutComposer` (cache escalar compatível com `serializable_classes=false` + invalidação Eloquent + categorias restauradas na sacola), refinar máscaras de telefone/CEP com colagem/cursor/`Backspace` e implementar retenção/restauração de foco e recuperação `bfcache` nos overlays.
 
 - [ ] **Fase 6: Testes Automatizados (Pest ou PHPUnit) das Regras Centrais**
   - [ ] Testar busca rápida no catálogo, carrinho, validação de estoque e frete grátis (`0.00`).

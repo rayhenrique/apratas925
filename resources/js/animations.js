@@ -71,38 +71,50 @@ export function initEditorialAnimations() {
             }
         }
 
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 800;
+
         gsap.utils.toArray('[data-anim="reveal-up"]').forEach((element) => {
-            gsap.from(element, {
-                y: 14,
-                opacity: 0,
-                duration: 0.52,
-                ease: 'power2.out',
-                clearProps: 'transform,opacity',
-                scrollTrigger: {
-                    trigger: element,
-                    start: 'top 88%',
-                    once: true,
+            if (element.getBoundingClientRect().top <= viewportHeight) {
+                return;
+            }
+
+            ScrollTrigger.create({
+                trigger: element,
+                start: 'top 92%',
+                once: true,
+                onEnter: () => {
+                    gsap.fromTo(
+                        element,
+                        { y: 12, opacity: 0.01 },
+                        { y: 0, opacity: 1, duration: 0.48, ease: 'power2.out', clearProps: 'transform,opacity' },
+                    );
                 },
             });
         });
 
         gsap.utils.toArray('[data-anim="reveal-grid"]').forEach((grid) => {
             const items = grid.querySelectorAll('[data-anim-item]');
-            if (items.length === 0) {
+            if (items.length === 0 || grid.getBoundingClientRect().top <= viewportHeight) {
                 return;
             }
 
-            gsap.from(items, {
-                y: 14,
-                opacity: 0,
-                duration: 0.5,
-                stagger: { amount: Math.min(0.28, items.length * 0.055), ease: 'power1.out' },
-                ease: 'power2.out',
-                clearProps: 'transform,opacity',
-                scrollTrigger: {
-                    trigger: grid,
-                    start: 'top 88%',
-                    once: true,
+            ScrollTrigger.create({
+                trigger: grid,
+                start: 'top 92%',
+                once: true,
+                onEnter: () => {
+                    gsap.fromTo(
+                        items,
+                        { y: 12, opacity: 0.01 },
+                        {
+                            y: 0,
+                            opacity: 1,
+                            duration: 0.46,
+                            stagger: { amount: Math.min(0.24, items.length * 0.05), ease: 'power1.out' },
+                            ease: 'power2.out',
+                            clearProps: 'transform,opacity',
+                        },
+                    );
                 },
             });
         });

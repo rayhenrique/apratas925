@@ -5,13 +5,16 @@
 
 @php
     $variants = $product->relationLoaded('variants') ? $product->getRelation('variants') : collect();
-    $inStockVariants = $variants->filter(fn ($variant): bool => $variant->is_active && ! $variant->trashed() && $variant->stock_quantity > 0);
+    $activeVariants = $variants->filter(fn ($variant): bool => $variant->is_active && ! $variant->trashed());
+    $inStockVariants = $activeVariants->filter(fn ($variant): bool => $variant->stock_quantity > 0);
     $totalStock = (int) $inStockVariants->sum('stock_quantity');
     $isAvailable = $product->isAvailableForSale();
     $lowStockThreshold = max(1, (int) config('store.admin.low_stock_threshold', 3));
 
-    $effectivePricesCents = $variants
-        ->filter(fn ($variant): bool => $variant->is_active && ! $variant->trashed())
+    // Usa variações ativas com estoque (> 0); se todas esgotadas, usa variações ativas; senão fallback base_price
+    $priceSourceVariants = $inStockVariants->isNotEmpty() ? $inStockVariants : $activeVariants;
+
+    $effectivePricesCents = $priceSourceVariants
         ->map(function ($variant) use ($product): ?int {
             $raw = $variant->price_override !== null ? (string) $variant->price_override : (string) $product->base_price;
 

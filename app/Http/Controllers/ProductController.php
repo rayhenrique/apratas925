@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Catalog\ProductCatalogRequest;
-use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\CartService;
+use App\View\Composers\StorefrontLayoutComposer;
 use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,32 +17,57 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    public function index(ProductCatalogRequest $request, CartService $cartService): View
-    {
+    /**
+     * Expressão SQL canônica do preço efetivo mínimo exibido nos cards:
+     * 1) menor preço efetivo entre variações ativas com estoque (> 0);
+     * 2) caso todas estejam esgotadas, menor preço efetivo entre variações ativas;
+     * 3) fallback para products.base_price quando não há variações ativas.
+     * Preserva price_override = 0.00 via COALESCE.
+     */
+    private const EFFECTIVE_MIN_PRICE_SQL = <<<'SQL'
+        COALESCE(
+            (SELECT MIN(COALESCE(pv_avail.price_override, products.base_price))
+             FROM product_variants AS pv_avail
+             WHERE pv_avail.product_id = products.id
+               AND pv_avail.is_active = 1
+               AND pv_avail.deleted_at IS NULL
+               AND pv_avail.stock_quantity > 0),
+            (SELECT MIN(COALESCE(pv_any.price_override, products.base_price))
+             FROM product_variants AS pv_any
+             WHERE pv_any.product_id = products.id
+               AND pv_any.is_active = 1
+               AND pv_any.deleted_at IS NULL),
+            products.base_price
+        )
+    SQL;
+
+    public function index(
+        ProductCatalogRequest $request,
+        CartService $cartService,
+        StorefrontLayoutComposer $layoutComposer,
+    ): View {
         $searchTerm = $request->escapedSearchTerm();
         $categorySlug = $request->categorySlug();
         $sort = $request->sortOption();
 
-        $categories = Category::query()
-            ->active()
-            ->ordered()
-            ->orderBy('id')
-            ->get();
+        $categories = $layoutComposer->resolveCategories();
+        $categoriesById = $categories->keyBy('id');
+        $activeCategory = $categorySlug !== null ? $categories->firstWhere('slug', $categorySlug) : null;
 
         $query = Product::query()
             ->active()
-            ->whereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->active())
+            ->whereIn('category_id', $categoriesById->keys())
             ->with([
-                'category',
                 'primaryImage',
                 'variants' => fn (HasMany $variantQuery) => $variantQuery->active()->orderBy('id'),
             ]);
 
         if ($categorySlug !== null) {
-            $query->whereHas(
-                'category',
-                fn (Builder $categoryQuery): Builder => $categoryQuery->active()->where('slug', $categorySlug)
-            );
+            if ($activeCategory === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('category_id', $activeCategory->id);
+            }
         }
 
         if ($searchTerm !== null) {
@@ -64,20 +89,24 @@ class ProductController extends Controller
         }
 
         match ($sort) {
-            'recentes' => $query->orderByDesc('id'),
-            'menor_preco' => $query->orderBy('base_price')->orderBy('id'),
-            'maior_preco' => $query->orderByDesc('base_price')->orderBy('id'),
-            'nome' => $query->orderBy('name')->orderBy('id'),
-            default => $query->orderByDesc('is_featured')->orderByDesc('id'),
+            'recentes' => $query->orderByDesc('products.id'),
+            'menor_preco' => $query->orderByRaw(self::EFFECTIVE_MIN_PRICE_SQL.' ASC')->orderBy('products.id'),
+            'maior_preco' => $query->orderByRaw(self::EFFECTIVE_MIN_PRICE_SQL.' DESC')->orderBy('products.id'),
+            'nome' => $query->orderBy('products.name')->orderBy('products.id'),
+            default => $query->orderByDesc('products.is_featured')->orderByDesc('products.id'),
         };
 
         $products = $query->paginate(12)->withQueryString();
-        $storeSettings = $this->resolveStoreSettings();
+        $products->getCollection()->each(static function (Product $product) use ($categoriesById): void {
+            $product->setRelation('category', $categoriesById->get($product->category_id));
+        });
+
+        $storeSettings = $layoutComposer->resolveStoreSettings();
 
         return view('products.index', [
             'products' => $products,
             'categories' => $categories,
-            'activeCategory' => $categorySlug !== null ? $categories->firstWhere('slug', $categorySlug) : null,
+            'activeCategory' => $activeCategory,
             'filters' => [
                 'q' => $request->validated('q'),
                 'categoria' => $categorySlug,
@@ -93,37 +122,38 @@ class ProductController extends Controller
         ]);
     }
 
-    public function show(string $slug, CartService $cartService): View
-    {
+    public function show(
+        string $slug,
+        CartService $cartService,
+        StorefrontLayoutComposer $layoutComposer,
+    ): View {
+        $categories = $layoutComposer->resolveCategories();
+        $categoriesById = $categories->keyBy('id');
+
         $product = Product::query()
             ->active()
             ->where('slug', $slug)
-            ->whereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->active())
+            ->whereIn('category_id', $categoriesById->keys())
             ->with([
-                'category',
                 'images' => fn (HasMany $imageQuery) => $imageQuery
+                    ->reorder()
                     ->orderByDesc('is_primary')
                     ->orderBy('sort_order')
                     ->orderBy('id'),
-                'primaryImage',
                 'variants' => fn (HasMany $variantQuery) => $variantQuery->active()->orderBy('id'),
             ])
             ->firstOrFail();
 
-        $categories = Category::query()
-            ->active()
-            ->ordered()
-            ->orderBy('id')
-            ->get();
+        $product->setRelation('category', $categoriesById->get($product->category_id));
+        $product->setRelation('primaryImage', $product->images->firstWhere('is_primary', true));
 
-        $storeSettings = $this->resolveStoreSettings();
+        $storeSettings = $layoutComposer->resolveStoreSettings();
 
         $relatedProducts = Product::query()
             ->active()
             ->where('category_id', $product->category_id)
             ->whereKeyNot($product->id)
             ->with([
-                'category',
                 'primaryImage',
                 'variants' => fn (HasMany $variantQuery) => $variantQuery->active()->orderBy('id'),
             ])
@@ -131,6 +161,10 @@ class ProductController extends Controller
             ->orderByDesc('id')
             ->limit(4)
             ->get();
+
+        $relatedProducts->each(static function (Product $related) use ($categoriesById): void {
+            $related->setRelation('category', $categoriesById->get($related->category_id));
+        });
 
         $galleryImages = $this->buildGalleryImages($product);
         $variantOptions = $this->buildVariantOptions($product);
@@ -154,14 +188,6 @@ class ProductController extends Controller
                 "Olá! Gostaria de tirar dúvidas sobre a peça {$product->name} (Prata {$product->material_purity}) na A. Pratas 925."
             ),
             'mercadoPagoEnabled' => (bool) config('store.checkout.mercado_pago_enabled', false),
-        ]);
-    }
-
-    private function resolveStoreSettings(): StoreSetting
-    {
-        return StoreSetting::query()->orderBy('id')->first() ?? new StoreSetting([
-            'whatsapp_number' => (string) config('store.whatsapp_number', ''),
-            'free_shipping_label' => (string) config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil'),
         ]);
     }
 

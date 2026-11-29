@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Services\CartService;
+use App\View\Composers\StorefrontLayoutComposer;
 use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function __invoke(CartService $cartService): View
+    public function __invoke(CartService $cartService, StorefrontLayoutComposer $layoutComposer): View
     {
         $categories = Category::query()
             ->active()
@@ -22,12 +23,13 @@ class HomeController extends Controller
             ->orderBy('id')
             ->get();
 
+        $categoriesById = $categories->keyBy('id');
+
         $featuredProducts = Product::query()
             ->active()
             ->featured()
-            ->whereHas('category', fn (Builder $query): Builder => $query->active())
+            ->whereIn('category_id', $categoriesById->keys())
             ->with([
-                'category',
                 'primaryImage',
                 'variants' => fn (HasMany $query) => $query->active()->orderBy('id'),
             ])
@@ -35,10 +37,11 @@ class HomeController extends Controller
             ->limit(8)
             ->get();
 
-        $storeSettings = StoreSetting::query()->orderBy('id')->first() ?? new StoreSetting([
-            'whatsapp_number' => (string) config('store.whatsapp_number', ''),
-            'free_shipping_label' => (string) config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil'),
-        ]);
+        $featuredProducts->each(static function (Product $product) use ($categoriesById): void {
+            $product->setRelation('category', $categoriesById->get($product->category_id));
+        });
+
+        $storeSettings = $layoutComposer->resolveStoreSettings();
 
         $heroProduct = $featuredProducts->first(fn (Product $product): bool => $product->primaryImage !== null)
             ?? $featuredProducts->first();

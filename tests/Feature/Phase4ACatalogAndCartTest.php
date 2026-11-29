@@ -354,7 +354,8 @@ class Phase4ACatalogAndCartTest extends TestCase
         $this->assertSame('0.30', $summary['subtotal_amount']);
         $this->assertSame('0.00', $summary['shipping_amount']);
         $this->assertSame('0.30', $summary['total_amount']);
-        $this->assertLessThanOrEqual(5, $cartQueries);
+        // 4 queries do CartService + até 2 queries de contexto global (store_settings + nav categories em cold cache)
+        $this->assertLessThanOrEqual(6, $cartQueries);
 
         // Isolamento entre sessões (nova sessão vazia após flush)
         $this->flushSession();

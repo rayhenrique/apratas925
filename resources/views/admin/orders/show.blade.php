@@ -5,6 +5,9 @@
 @php
     $statusValue = $order->status->value;
     $isPendingConfirmation = in_array($statusValue, ['awaiting_whatsapp', 'pending_payment'], true);
+    $isReservationExpired = $isPendingConfirmation && $order->reserved_until !== null && $order->reserved_until->isPast();
+    $isGuestTokenRevoked = $order->guest_token_revoked_at !== null;
+    $isGuestTokenExpired = ! $isGuestTokenRevoked && $order->guest_token_expires_at !== null && $order->guest_token_expires_at->isPast();
     $canShip = $statusValue === 'paid';
     $canDeliver = $statusValue === 'shipped';
     $canUpdateTracking = in_array($statusValue, ['paid', 'shipped', 'delivered'], true);
@@ -38,30 +41,50 @@
             subtitle="Exibe exclusivamente as transições autorizadas para o status atual ({{ $order->status->label() }})."
         >
             @if ($isPendingConfirmation)
+                @if ($isReservationExpired)
+                    <div class="mb-4">
+                        <x-ui.alert variant="danger" title="Reserva de estoque vencida">
+                            A reserva deste pedido expirou em {{ $order->reserved_until->format('d/m/Y \à\s H:i') }}. Pelo contrato transacional da loja, não é permitido confirmar pagamento após o vencimento — cancele o pedido para liberar imediatamente o saldo reservado (ou aguarde a rotina agendada de expiração).
+                        </x-ui.alert>
+                    </div>
+                @endif
+
                 <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
                     <div class="flex flex-col justify-between gap-4 rounded-[4px] border border-ink/20 bg-linen p-4 sm:p-5">
                         <div class="space-y-1">
                             <p class="text-[11px] font-medium uppercase tracking-[0.16em] text-ink">Avançar pedido</p>
                             <p class="text-sm leading-relaxed text-graphite">
-                                Confirme o pagamento apenas após validar o recebimento. O estoque já foi reservado na criação do pedido e não sofrerá nova baixa.
+                                @if ($isReservationExpired)
+                                    Confirmação indisponível porque o prazo de reserva venceu em {{ $order->reserved_until->format('d/m/Y H:i') }}.
+                                @else
+                                    Confirme o pagamento apenas após validar o recebimento. O estoque já foi reservado na criação do pedido e não sofrerá nova baixa.
+                                @endif
                             </p>
                         </div>
 
-                        <form
-                            method="POST"
-                            action="{{ route('admin.orders.confirm-payment', $order) }}"
-                            @submit.prevent="requestConfirm($event.target, {
-                                title: 'Confirmar pagamento do pedido?',
-                                message: 'O pedido {{ $order->order_number }} será marcado como Pago. Confirme somente após recebimento efetivo.',
-                                actionLabel: 'Confirmar Pagamento',
-                                danger: false
-                            })"
-                        >
-                            @csrf
-                            <x-ui.button type="submit" variant="primary" size="lg">
-                                Confirmar Pagamento
-                            </x-ui.button>
-                        </form>
+                        @if ($isReservationExpired)
+                            <div>
+                                <x-ui.button type="button" variant="primary" size="lg" :disabled="true">
+                                    Reserva vencida — confirmação bloqueada
+                                </x-ui.button>
+                            </div>
+                        @else
+                            <form
+                                method="POST"
+                                action="{{ route('admin.orders.confirm-payment', $order) }}"
+                                @submit.prevent="requestConfirm($event.target, {
+                                    title: 'Confirmar pagamento do pedido?',
+                                    message: 'O pedido {{ $order->order_number }} será marcado como Pago. Confirme somente após recebimento efetivo.',
+                                    actionLabel: 'Confirmar Pagamento',
+                                    danger: false
+                                })"
+                            >
+                                @csrf
+                                <x-ui.button type="submit" variant="primary" size="lg">
+                                    Confirmar Pagamento
+                                </x-ui.button>
+                            </form>
+                        @endif
                     </div>
 
                     <div class="flex flex-col justify-between gap-4 rounded-[4px] border border-status-soldout-border bg-status-soldout-bg/40 p-4 sm:p-5">
@@ -179,20 +202,31 @@
 
                     @if ($order->user_id === null && $order->guest_token_hash !== null)
                         <div class="flex flex-col justify-between gap-2 rounded-[4px] border border-hairline bg-alabaster p-4">
-                            <div class="space-y-1">
-                                <p class="text-[11px] font-medium uppercase tracking-[0.16em] text-graphite">
-                                    Link de Acompanhamento Visitante
-                                </p>
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="text-[11px] font-medium uppercase tracking-[0.16em] text-graphite">
+                                        Link de Acompanhamento Visitante
+                                    </p>
+                                    @if ($isGuestTokenRevoked)
+                                        <x-ui.badge variant="sold-out">Revogado</x-ui.badge>
+                                    @elseif ($isGuestTokenExpired)
+                                        <x-ui.badge variant="low-stock">Expirado</x-ui.badge>
+                                    @else
+                                        <x-ui.badge variant="available">Ativo</x-ui.badge>
+                                    @endif
+                                </div>
                                 <p class="text-xs text-graphite">
-                                    @if ($order->guest_token_revoked_at)
+                                    @if ($isGuestTokenRevoked)
                                         Acesso revogado em <strong class="text-ink">{{ $order->guest_token_revoked_at->format('d/m/Y H:i') }}</strong>.
+                                    @elseif ($isGuestTokenExpired)
+                                        Token visitante expirado em <strong class="text-status-soldout">{{ $order->guest_token_expires_at->format('d/m/Y H:i') }}</strong> (consulta pública já retorna 404).
                                     @else
                                         Acesso ativo até <strong class="text-ink">{{ $order->guest_token_expires_at?->format('d/m/Y H:i') }}</strong> (token privado não armazenado em texto plano).
                                     @endif
                                 </p>
                             </div>
 
-                            @if ($order->guest_token_revoked_at === null)
+                            @if (! $isGuestTokenRevoked && ! $isGuestTokenExpired)
                                 <form
                                     method="POST"
                                     action="{{ route('admin.orders.revoke-guest-token', $order) }}"
@@ -249,7 +283,11 @@
 
                         <div class="space-y-1 border-t border-divider pt-3 text-xs text-graphite">
                             @if ($order->reserved_until)
-                                <p>Reserva válida até: <strong class="text-ink">{{ $order->reserved_until->format('d/m/Y H:i') }}</strong></p>
+                                @if ($isReservationExpired)
+                                    <p class="font-medium text-status-soldout">Reserva vencida em: <strong>{{ $order->reserved_until->format('d/m/Y H:i') }}</strong></p>
+                                @else
+                                    <p>Reserva válida até: <strong class="text-ink">{{ $order->reserved_until->format('d/m/Y H:i') }}</strong></p>
+                                @endif
                             @endif
                             @if ($order->paid_at)
                                 <p>Pago em: <strong class="text-ink">{{ $order->paid_at->format('d/m/Y H:i') }}</strong></p>

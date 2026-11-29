@@ -9,11 +9,19 @@
         <meta name="robots" content="noindex, nofollow">
         <meta name="referrer" content="no-referrer">
     @else
+        <meta name="robots" content="@yield('robots', 'index, follow')">
         <meta name="description" content="@yield('meta_description', 'A. Pratas 925 — Joias em Prata 925 legítima com estoque real por numeração e Frete Grátis para Todo o Brasil.')">
+        <link rel="canonical" href="@yield('canonical', url()->current())">
         <meta property="og:title" content="@yield('title', 'A. Pratas 925 — Prata 925 Legítima')">
         <meta property="og:description" content="@yield('meta_description', 'Joias autorais e atemporais em Prata 925 legítima com Frete Grátis para Todo o Brasil.')">
-        <meta property="og:type" content="website">
+        <meta property="og:url" content="@yield('canonical', url()->current())">
+        <meta property="og:site_name" content="A. Pratas 925">
+        <meta property="og:type" content="@yield('og_type', 'website')">
         <meta property="og:locale" content="pt_BR">
+        @hasSection('og_image')
+            <meta property="og:image" content="@yield('og_image')">
+        @endif
+        @stack('structured_data')
     @endif
     <title>@yield('title', 'A. Pratas 925 — Prata 925 Legítima')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -21,7 +29,6 @@
 <body
     x-data="storeUi"
     @keydown.escape.window="closeAll()"
-    :class="hasOverlayOpen ? 'overflow-hidden' : ''"
     class="flex min-h-dvh flex-col bg-alabaster text-ink antialiased"
 >
     <a

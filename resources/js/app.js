@@ -1,37 +1,87 @@
 import Alpine from 'alpinejs';
-import { initEditorialAnimations } from './animations';
+import { activateOverlayFocusTrap, resetAllOverlayScrollLocks } from './focus-trap';
+import {
+    applyMaskPreservingCursor,
+    formatBrazilianPhone,
+    formatBrazilianZip,
+    handleMaskBackspaceKeydown,
+} from './masks';
 
 /**
- * Alpine.js controla exclusivamente estado efêmero de interface (drawers, modais e toggles visuais).
+ * Alpine.js controla exclusivamente estado efêmero de interface (drawers, modais, máscaras visuais e previews).
  * Regras de negócio, estoque, preços e totais são sempre calculados e validados no back-end Laravel.
  */
 Alpine.data('storeUi', () => ({
     mobileMenuOpen: false,
     searchOpen: false,
     cartDrawerOpen: false,
+    _releaseTrap: null,
+    _pageShowHandler: null,
 
-    closeAll() {
+    init() {
+        this._pageShowHandler = (event) => {
+            if (event.persisted) {
+                this.closeAll({ restoreFocus: false });
+                resetAllOverlayScrollLocks();
+            }
+        };
+        window.addEventListener('pageshow', this._pageShowHandler);
+    },
+
+    destroy() {
+        if (this._pageShowHandler) {
+            window.removeEventListener('pageshow', this._pageShowHandler);
+        }
+        this._releaseActiveTrap({ restoreFocus: false });
+    },
+
+    _releaseActiveTrap(options = {}) {
+        if (this._releaseTrap) {
+            const release = this._releaseTrap;
+            this._releaseTrap = null;
+            release(options);
+        }
+    },
+
+    _trapById(elementId, initialFocus = null) {
+        this.$nextTick(() => {
+            const el = document.getElementById(elementId);
+            if (el) {
+                this._releaseTrap = activateOverlayFocusTrap(el, { initialFocus });
+            }
+        });
+    },
+
+    closeAll(options = {}) {
         this.mobileMenuOpen = false;
         this.searchOpen = false;
         this.cartDrawerOpen = false;
+        this._releaseActiveTrap(options);
     },
 
     openMobileMenu() {
-        this.closeAll();
+        this.closeAll({ restoreFocus: false });
         this.mobileMenuOpen = true;
+        this._trapById('mobile-navigation-drawer');
     },
 
     openSearch() {
-        this.closeAll();
+        this.closeAll({ restoreFocus: false });
         this.searchOpen = true;
         this.$nextTick(() => {
-            this.$refs.quickSearchInput?.focus();
+            const container = document.getElementById('quick-search-modal');
+            if (container) {
+                this._releaseTrap = activateOverlayFocusTrap(container, {
+                    initialFocus: this.$refs.quickSearchInput ?? null,
+                });
+            }
         });
     },
 
     openCartDrawer() {
-        this.closeAll();
+        this.closeAll({ restoreFocus: false });
         this.cartDrawerOpen = true;
+        this._trapById('cart-drawer');
     },
 
     get hasOverlayOpen() {
@@ -41,13 +91,42 @@ Alpine.data('storeUi', () => ({
 
 Alpine.data('catalogFilters', () => ({
     drawerOpen: false,
+    _releaseTrap: null,
+    _pageShowHandler: null,
+
+    init() {
+        this._pageShowHandler = (event) => {
+            if (event.persisted) {
+                this.close({ restoreFocus: false });
+            }
+        };
+        window.addEventListener('pageshow', this._pageShowHandler);
+    },
+
+    destroy() {
+        if (this._pageShowHandler) {
+            window.removeEventListener('pageshow', this._pageShowHandler);
+        }
+        this.close({ restoreFocus: false });
+    },
 
     open() {
         this.drawerOpen = true;
+        this.$nextTick(() => {
+            const drawer = document.getElementById('catalog-filters-drawer');
+            if (drawer) {
+                this._releaseTrap = activateOverlayFocusTrap(drawer);
+            }
+        });
     },
 
-    close() {
+    close(options = {}) {
         this.drawerOpen = false;
+        if (this._releaseTrap) {
+            const release = this._releaseTrap;
+            this._releaseTrap = null;
+            release(options);
+        }
     },
 }));
 
@@ -63,6 +142,7 @@ Alpine.data('productDetail', (config = {}) => ({
     scrolledDown: false,
     _ctaObserver: null,
     _scrollHandler: null,
+    _pageShowHandler: null,
 
     init() {
         this._scrollHandler = () => {
@@ -70,6 +150,11 @@ Alpine.data('productDetail', (config = {}) => ({
         };
         this._scrollHandler();
         window.addEventListener('scroll', this._scrollHandler, { passive: true });
+
+        this._pageShowHandler = () => {
+            this.submitting = false;
+        };
+        window.addEventListener('pageshow', this._pageShowHandler);
 
         if ('IntersectionObserver' in window && this.$refs.primaryCta) {
             this._ctaObserver = new IntersectionObserver(
@@ -85,6 +170,9 @@ Alpine.data('productDetail', (config = {}) => ({
     destroy() {
         if (this._scrollHandler) {
             window.removeEventListener('scroll', this._scrollHandler);
+        }
+        if (this._pageShowHandler) {
+            window.removeEventListener('pageshow', this._pageShowHandler);
         }
         if (this._ctaObserver) {
             this._ctaObserver.disconnect();
@@ -164,15 +252,15 @@ Alpine.data('productDetail', (config = {}) => ({
 }));
 
 Alpine.data('checkoutForm', (initial = {}) => ({
-    phone: initial.phone ?? '',
-    zip: initial.zip ?? '',
+    phone: '',
+    zip: '',
     submitting: false,
     _resetTimer: null,
     _pageShowHandler: null,
 
     init() {
-        this.phone = this.formatPhone(this.phone);
-        this.zip = this.formatZip(this.zip);
+        this.phone = formatBrazilianPhone(initial.phone ?? '');
+        this.zip = formatBrazilianZip(initial.zip ?? '');
         this._pageShowHandler = () => {
             this.submitting = false;
         };
@@ -188,49 +276,29 @@ Alpine.data('checkoutForm', (initial = {}) => ({
         }
     },
 
-    formatPhone(raw) {
-        let digits = String(raw ?? '').replace(/\D+/g, '');
-        if (digits.startsWith('55') && digits.length >= 12) {
-            digits = digits.slice(2);
-        }
-        digits = digits.slice(0, 11);
-
-        if (digits.length === 0) {
-            return '';
-        }
-        if (digits.length <= 2) {
-            return `(${digits}`;
-        }
-        if (digits.length <= 6) {
-            return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-        }
-        if (digits.length <= 10) {
-            return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-        }
-
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
-    },
-
-    formatZip(raw) {
-        const digits = String(raw ?? '').replace(/\D+/g, '').slice(0, 8);
-        if (digits.length <= 5) {
-            return digits;
-        }
-
-        return `${digits.slice(0, 5)}-${digits.slice(5, 8)}`;
-    },
-
     handlePhoneInput(event) {
-        this.phone = this.formatPhone(event?.target?.value ?? '');
-        if (event?.target) {
-            event.target.value = this.phone;
+        this.phone = applyMaskPreservingCursor(event?.target, formatBrazilianPhone, {
+            stripBrazilCountryCode: true,
+        });
+    },
+
+    handlePhoneKeydown(event) {
+        const next = handleMaskBackspaceKeydown(event, formatBrazilianPhone, {
+            stripBrazilCountryCode: true,
+        });
+        if (next !== null) {
+            this.phone = next;
         }
     },
 
     handleZipInput(event) {
-        this.zip = this.formatZip(event?.target?.value ?? '');
-        if (event?.target) {
-            event.target.value = this.zip;
+        this.zip = applyMaskPreservingCursor(event?.target, formatBrazilianZip);
+    },
+
+    handleZipKeydown(event) {
+        const next = handleMaskBackspaceKeydown(event, formatBrazilianZip);
+        if (next !== null) {
+            this.zip = next;
         }
     },
 
@@ -251,6 +319,29 @@ Alpine.data('checkoutForm', (initial = {}) => ({
         this._resetTimer = setTimeout(() => {
             this.submitting = false;
         }, 12000);
+    },
+}));
+
+Alpine.data('phoneFieldMask', (initialValue = '') => ({
+    phone: '',
+
+    init() {
+        this.phone = formatBrazilianPhone(initialValue ?? '');
+    },
+
+    handlePhoneInput(event) {
+        this.phone = applyMaskPreservingCursor(event?.target, formatBrazilianPhone, {
+            stripBrazilCountryCode: true,
+        });
+    },
+
+    handlePhoneKeydown(event) {
+        const next = handleMaskBackspaceKeydown(event, formatBrazilianPhone, {
+            stripBrazilCountryCode: true,
+        });
+        if (next !== null) {
+            this.phone = next;
+        }
     },
 }));
 
@@ -302,13 +393,44 @@ Alpine.data('adminUi', () => ({
     confirmActionLabel: 'Confirmar',
     confirmDanger: true,
     _pendingForm: null,
+    _releaseSidebarTrap: null,
+    _releaseConfirmTrap: null,
+    _pageShowHandler: null,
+
+    init() {
+        this._pageShowHandler = (event) => {
+            if (event.persisted) {
+                this.closeAll({ restoreFocus: false });
+                resetAllOverlayScrollLocks();
+            }
+        };
+        window.addEventListener('pageshow', this._pageShowHandler);
+    },
+
+    destroy() {
+        if (this._pageShowHandler) {
+            window.removeEventListener('pageshow', this._pageShowHandler);
+        }
+        this.closeAll({ restoreFocus: false });
+    },
 
     openSidebar() {
         this.sidebarOpen = true;
+        this.$nextTick(() => {
+            const drawer = document.getElementById('admin-mobile-sidebar');
+            if (drawer) {
+                this._releaseSidebarTrap = activateOverlayFocusTrap(drawer);
+            }
+        });
     },
 
-    closeSidebar() {
+    closeSidebar(options = {}) {
         this.sidebarOpen = false;
+        if (this._releaseSidebarTrap) {
+            const release = this._releaseSidebarTrap;
+            this._releaseSidebarTrap = null;
+            release(options);
+        }
     },
 
     requestConfirm(form, options = {}) {
@@ -327,26 +449,42 @@ Alpine.data('adminUi', () => ({
         this.confirmActionLabel = options.actionLabel || 'Confirmar';
         this.confirmDanger = options.danger !== false;
         this.confirmOpen = true;
+
+        this.$nextTick(() => {
+            const dialog = document.getElementById('admin-confirm-dialog');
+            if (dialog) {
+                this._releaseConfirmTrap = activateOverlayFocusTrap(dialog);
+            }
+        });
     },
 
-    cancelConfirm() {
+    cancelConfirm(options = {}) {
         this.confirmOpen = false;
         this._pendingForm = null;
+        if (this._releaseConfirmTrap) {
+            const release = this._releaseConfirmTrap;
+            this._releaseConfirmTrap = null;
+            release(options);
+        }
     },
 
     proceedConfirm() {
         const form = this._pendingForm;
-        this.confirmOpen = false;
-        this._pendingForm = null;
+        this.cancelConfirm({ restoreFocus: false });
 
         if (form) {
             form.submit();
         }
     },
 
-    closeAll() {
-        this.sidebarOpen = false;
-        this.cancelConfirm();
+    closeAll(options = {}) {
+        if (this.confirmOpen) {
+            this.cancelConfirm(options);
+            return;
+        }
+        if (this.sidebarOpen) {
+            this.closeSidebar(options);
+        }
     },
 
     get hasOverlayOpen() {
@@ -413,10 +551,31 @@ Alpine.data('dsShowcase', () => ({
 window.Alpine = Alpine;
 Alpine.start();
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
+/**
+ * Carrega GSAP + ScrollTrigger sob demanda (code-splitting) SOMENTE em páginas públicas
+ * que possuem elementos `[data-anim]` e quando `prefers-reduced-motion` não está ativo.
+ * Páginas transacionais (sacola, checkout, conta, auth) e `/admin` não baixam nem executam GSAP.
+ */
+function bootEditorialAnimationsWhenNeeded() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    if (!document.querySelector('[data-anim]')) {
+        return;
+    }
+
+    import('./animations').then(({ initEditorialAnimations }) => {
         initEditorialAnimations();
     });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootEditorialAnimationsWhenNeeded, { once: true });
 } else {
-    initEditorialAnimations();
+    bootEditorialAnimationsWhenNeeded();
 }

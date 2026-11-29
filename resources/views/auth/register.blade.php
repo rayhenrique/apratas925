@@ -38,15 +38,21 @@
             inputmode="email"
         />
 
-        <x-ui.input
-            name="phone"
-            id="phone"
-            type="tel"
-            label="WhatsApp / Telefone (opcional)"
-            autocomplete="tel"
-            inputmode="tel"
-            placeholder="(11) 98888-7777"
-        />
+        <div x-data="phoneFieldMask(@js((string) old('phone', '')))">
+            <x-ui.input
+                name="phone"
+                id="phone"
+                type="tel"
+                label="WhatsApp / Telefone (opcional)"
+                ::value="phone"
+                @input="handlePhoneInput($event)"
+                @keydown="handlePhoneKeydown($event)"
+                maxlength="16"
+                autocomplete="tel"
+                inputmode="tel"
+                placeholder="(11) 98888-7777"
+            />
+        </div>
 
         <x-ui.input
             name="password"

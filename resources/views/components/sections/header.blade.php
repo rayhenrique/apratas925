@@ -13,19 +13,21 @@
     $canCheckout = (bool) ($cartSummary['can_checkout'] ?? false);
     $subtotalAmount = (string) ($cartSummary['subtotal_amount'] ?? '0.00');
     $totalAmount = (string) ($cartSummary['total_amount'] ?? '0.00');
-    $desktopCategories = $categories->take(4);
+    $desktopCategories = $categories->take(3);
     $accountRoute = auth()->check()
         ? (auth()->user()->isAdmin() ? route('admin.dashboard') : route('account.orders.index'))
         : route('login');
     $accountLabel = auth()->check()
         ? (auth()->user()->isAdmin() ? 'Painel Admin' : 'Meus Pedidos')
         : 'Entrar';
+    $currentCategorySlug = is_string(request('categoria')) ? trim(request('categoria')) : '';
+    $isCatalogAllActive = request()->routeIs('products.index') && $currentCategorySlug === '';
 @endphp
 
-<header class="sticky top-0 z-30 border-b border-hairline bg-surface/95">
-    <div class="editorial-container grid min-h-[68px] grid-cols-3 items-center gap-2 py-2 lg:flex lg:justify-between">
+<header class="sticky top-0 z-30 border-b border-hairline bg-surface/98 backdrop-blur-md">
+    <div class="editorial-container grid min-h-[70px] grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 lg:gap-8 py-2">
         {{-- Esquerda: Menu Mobile + Navegação Desktop --}}
-        <div class="flex items-center gap-2 lg:flex-1">
+        <div class="flex min-w-0 items-center gap-2">
             <button
                 type="button"
                 @click="openMobileMenu()"
@@ -41,17 +43,22 @@
                 </svg>
             </button>
 
-            <nav aria-label="Navegação principal" class="hidden items-center gap-6 lg:flex">
+            <nav aria-label="Navegação principal" class="hidden min-w-0 items-center gap-4 xl:gap-6 lg:flex">
                 <a
                     href="{{ route('products.index') }}"
-                    class="inline-flex min-h-[44px] items-center text-xs font-medium uppercase tracking-[0.15em] text-ink transition-colors duration-200 hover:text-graphite"
+                    @if ($isCatalogAllActive) aria-current="page" @endif
+                    class="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap text-xs uppercase tracking-[0.15em] transition-colors duration-200 {{ $isCatalogAllActive ? 'font-medium text-ink underline decoration-ink underline-offset-8' : 'font-medium text-ink/85 hover:text-ink' }}"
                 >
                     Catálogo
                 </a>
                 @foreach ($desktopCategories as $category)
+                    @php
+                        $isCategoryActive = request()->routeIs('products.index') && $currentCategorySlug === $category->slug;
+                    @endphp
                     <a
                         href="{{ route('products.index', ['categoria' => $category->slug]) }}"
-                        class="inline-flex min-h-[44px] items-center text-xs font-normal uppercase tracking-[0.14em] text-graphite transition-colors duration-200 hover:text-ink"
+                        @if ($isCategoryActive) aria-current="page" @endif
+                        class="inline-flex min-h-[44px] max-w-[160px] xl:max-w-[200px] items-center truncate whitespace-nowrap text-xs uppercase tracking-[0.14em] transition-colors duration-200 {{ $isCategoryActive ? 'font-medium text-ink underline decoration-ink underline-offset-8' : 'font-normal text-ink/75 hover:text-ink' }}"
                     >
                         {{ $category->name }}
                     </a>
@@ -60,17 +67,19 @@
         </div>
 
         {{-- Centro: Marca Editorial --}}
-        <div class="flex justify-center lg:shrink-0">
+        <div class="flex shrink-0 justify-center px-1">
             <a
                 href="{{ route('home') }}"
-                class="inline-flex min-h-[44px] items-center font-display text-lg sm:text-xl font-normal tracking-[0.14em] text-ink uppercase whitespace-nowrap"
+                class="inline-flex min-h-[44px] flex-col items-center justify-center text-ink whitespace-nowrap"
             >
-                A. Pratas 925
+                <span class="font-display text-[0.95rem] sm:text-[1.25rem] lg:text-[1.35rem] font-normal leading-none tracking-[0.14em] sm:tracking-[0.18em] uppercase">
+                    A. Pratas 925
+                </span>
             </a>
         </div>
 
         {{-- Direita: Busca, Conta e Carrinho --}}
-        <div class="flex items-center justify-end gap-1 sm:gap-2 lg:flex-1">
+        <div class="flex min-w-0 items-center justify-end gap-0.5 sm:gap-2">
             <a
                 href="{{ route('products.index') }}"
                 @click.prevent="openSearch()"
@@ -147,7 +156,7 @@
         x-transition:leave="transition-opacity duration-180 ease-out"
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
-        @click="mobileMenuOpen = false"
+        @click="closeAll()"
         class="fixed inset-0 bg-ink/40"
     ></div>
 
@@ -165,7 +174,8 @@
             <span class="font-display text-lg tracking-[0.12em] text-ink uppercase">A. Pratas 925</span>
             <button
                 type="button"
-                @click="mobileMenuOpen = false"
+                data-autofocus
+                @click="closeAll()"
                 aria-label="Fechar menu"
                 class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen"
             >
@@ -248,16 +258,16 @@
         x-transition:leave="transition-opacity duration-160 ease-out"
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
-        @click="searchOpen = false"
+        @click="closeAll()"
         class="fixed inset-0 bg-ink/45"
     ></div>
 
     <div
         x-show="searchOpen"
-        x-transition:enter="transition duration-220 ease-[var(--ease-editorial)]"
+        x-transition:enter="transition-[transform,opacity] duration-220 ease-[var(--ease-editorial)]"
         x-transition:enter-start="opacity-0 scale-95"
         x-transition:enter-end="opacity-100 scale-100"
-        x-transition:leave="transition duration-160 ease-[var(--ease-editorial)]"
+        x-transition:leave="transition-[transform,opacity] duration-160 ease-[var(--ease-editorial)]"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-95"
         class="relative z-10 w-full max-w-xl rounded-[4px] border border-hairline bg-surface p-5 sm:p-6 shadow-[var(--shadow-editorial-modal)]"
@@ -269,7 +279,7 @@
             </div>
             <button
                 type="button"
-                @click="searchOpen = false"
+                @click="closeAll()"
                 aria-label="Fechar busca"
                 class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen"
             >
@@ -333,7 +343,7 @@
         x-transition:leave="transition-opacity duration-180 ease-out"
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
-        @click="cartDrawerOpen = false"
+        @click="closeAll()"
         class="fixed inset-0 bg-ink/40"
     ></div>
 
@@ -356,7 +366,8 @@
             </div>
             <button
                 type="button"
-                @click="cartDrawerOpen = false"
+                data-autofocus
+                @click="closeAll()"
                 aria-label="Fechar sacola"
                 class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen"
             >

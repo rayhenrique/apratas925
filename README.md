@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E) e **5A–5E** concluídas (Design System, Home editorial, catálogo/detalhe de produto, sacola, checkout WhatsApp, acompanhamento visitante, conta/autenticação e **Painel Administrativo** com sidebar `#141414`, componentes `<x-admin.*>`, upload com preview local, ajustes transacionais de estoque por delta, transições autorizadas de pedido com diálogo de confirmação acessível + fallback SSR e configurações de runtime). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E) e **5 (5A–5F)** concluídas (Design System editorial mobile-first, Home editorial, catálogo/detalhe de produto, sacola, checkout WhatsApp, acompanhamento visitante, conta/autenticação, Painel Administrativo e **Auditoria Visual, Acessibilidade WCAG 2.2 AA, SEO/JSON-LD e Performance Frontend** documentada em `docs/FRONTEND-AUDIT.md`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 
@@ -97,7 +97,7 @@ Acesse no navegador: `http://127.0.0.1:8000`
 
 ## Rotas de Catálogo, Carrinho, Checkout, Autenticação e Admin (Fases 3 a 4D)
 
-- **Catálogo e Carrinho:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
+- **Catálogo, SEO e Carrinho:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/sitemap.xml`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
 - **Checkout e Acompanhamento Visitante:** `/checkout` (`GET`/`POST`), `/pedidos/acompanhar/{token}` (`GET`, token de 256 bits válido por `ORDER_GUEST_TOKEN_TTL_DAYS=30`)
 - **Públicas (`guest`):** `/login`, `/cadastro`, `/esqueci-minha-senha`, `/redefinir-senha/{token}`
 - **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)

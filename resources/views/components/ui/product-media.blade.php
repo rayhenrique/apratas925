@@ -26,6 +26,8 @@
             x-on:error="failed = true"
             src="{{ $normalizedSrc }}"
             alt="{{ $alt }}"
+            width="800"
+            height="1000"
             @if ($priority)
                 loading="eager"
                 fetchpriority="high"
@@ -38,29 +40,31 @@
         <div
             x-show="failed"
             x-cloak
-            class="flex h-full w-full flex-col items-center justify-center bg-linen px-4 text-center select-none"
+            class="relative flex h-full w-full flex-col items-center justify-center bg-linen px-4 text-center select-none"
             role="img"
             aria-label="{{ $alt }}"
         >
-            <span class="font-display text-2xl sm:text-3xl font-normal tracking-[0.14em] text-ink/75">
+            <span class="pointer-events-none absolute inset-2.5 border border-hairline/80" aria-hidden="true"></span>
+            <span class="font-display text-2xl sm:text-[1.7rem] font-normal tracking-[0.18em] text-ink/70">
                 A.925
             </span>
-            <span class="mt-2 h-px w-8 bg-silver" aria-hidden="true"></span>
-            <span class="mt-2 text-[10px] font-medium uppercase tracking-[0.22em] text-graphite">
+            <span class="mt-2.5 h-px w-7 bg-silver" aria-hidden="true"></span>
+            <span class="mt-2.5 text-[9px] font-medium uppercase tracking-[0.24em] text-graphite">
                 Prata 925 Legítima
             </span>
         </div>
     @else
         <div
-            class="flex h-full w-full flex-col items-center justify-center bg-linen px-4 text-center select-none"
+            class="relative flex h-full w-full flex-col items-center justify-center bg-linen px-4 text-center select-none"
             role="img"
             aria-label="{{ $alt }}"
         >
-            <span class="font-display text-2xl sm:text-3xl font-normal tracking-[0.14em] text-ink/75">
+            <span class="pointer-events-none absolute inset-2.5 border border-hairline/80" aria-hidden="true"></span>
+            <span class="font-display text-2xl sm:text-[1.7rem] font-normal tracking-[0.18em] text-ink/70">
                 A.925
             </span>
-            <span class="mt-2 h-px w-8 bg-silver" aria-hidden="true"></span>
-            <span class="mt-2 text-[10px] font-medium uppercase tracking-[0.22em] text-graphite">
+            <span class="mt-2.5 h-px w-7 bg-silver" aria-hidden="true"></span>
+            <span class="mt-2.5 text-[9px] font-medium uppercase tracking-[0.24em] text-graphite">
                 Prata 925 Legítima
             </span>
         </div>

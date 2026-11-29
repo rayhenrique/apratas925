@@ -1,6 +1,6 @@
 # DESIGN-SYSTEM — A. Pratas 925 (`apratas925.com`)
 
-Sistema de design **Luxo Editorial Minimalista (Mobile-First)** implementado na **Fase 5A** sobre Laravel SSR + Blade + Tailwind CSS v4 (`@theme`) + Vite + Alpine.js (somente estado de UI) + GSAP (`ScrollTrigger`).
+Sistema de design **Luxo Editorial Minimalista (Mobile-First)** consolidado nas **Fases 5A–5F** sobre Laravel SSR + Blade + Tailwind CSS v4 (`@theme`) + Vite + Alpine.js (somente estado de UI) + GSAP (`ScrollTrigger` carregado sob demanda).
 
 ---
 
@@ -46,31 +46,37 @@ Estados semânticos contidos (sem neon, com alto contraste):
 | `<x-ui.input>` | Campo de formulário acessível com `label`, `hint`, erro inline, `aria-invalid`, `aria-describedby` e `16px` no mobile. |
 | `<x-ui.select>` | Select nativo estilizado editorialmente com seta SVG (`stroke-width="1.25"`), acessível por teclado e sem dependência de JS. |
 | `<x-ui.badge>` | Selos editoriais (`silver`, `available`, `low-stock`, `sold-out`, `dark`, `neutral`). |
-| `<x-ui.alert>` | Feedback contextual (`success`, `warning`, `error`, `info`) com `role="status"` / `role="alert"`. |
+| `<x-ui.alert>` | Feedback contextual (`success`, `warning`, `error`/`danger`, `info`) com `role="status"` / `role="alert"`. |
 | `<x-ui.validation-summary>` | Lista consolidada de erros de validação (`$errors`) em `role="alert"`. |
 | `<x-ui.price>` | Formatação BRL sem float drift com `tabular-nums`, comparativo opcional (`compare-at`) e selo `Frete Grátis`. |
-| `<x-ui.product-media>` | Container `aspect-[4/5]` (`#F7F7F5` + borda `#E8E6E1`), `object-cover`, `loading="lazy"` / `fetchpriority="high"` e fallback minimalista `#F5F4F0` com monograma `A.925`. |
+| `<x-ui.product-media>` | Container `aspect-[4/5]` (`#F7F7F5` + borda `#E8E6E1` + moldura interna sutil), `width="800" height="1000"`, `object-cover`, `loading="lazy"` / `fetchpriority="high"` e fallback minimalista `#F5F4F0` com monograma `A.925`. |
 | `<x-ui.section-heading>` | Cabeçalho de seção com eyebrow em caixa alta espaçada, título serifado `Playfair Display` e subtítulo. |
 
+Componentes especializados adicionais:
+- **Pedidos (`resources/views/components/order/*`):** `<x-order.status-badge>` e `<x-order.detail-card>` compartilhados entre acompanhamento visitante e conta do cliente.
+- **Administração (`resources/views/components/admin/*`):** `<x-admin.page-header>`, `<x-admin.metric-card>`, `<x-admin.section-card>`, `<x-admin.filter-bar>`, `<x-admin.empty-state>` e `<x-admin.status-pill>`.
+
 ---
 
-## 3. Motion (GSAP) e Interatividade (Alpine.js)
+## 3. Motion (GSAP), Acessibilidade de Overlays e Interatividade (Alpine.js)
 
-- **GSAP + ScrollTrigger (`resources/js/animations.js`):**
-  - Respeita `window.matchMedia('(prefers-reduced-motion: reduce)').matches` (nenhuma animação executada quando ativo).
+- **GSAP + ScrollTrigger sob demanda (`resources/js/animations.js`):**
+  - Carregado via *code-splitting* dinâmico (`import('./animations')`) **somente** em páginas públicas que possuem `[data-anim]` e quando `prefers-reduced-motion: reduce` **não** está ativo (páginas transacionais, autenticação e `/admin` não baixam GSAP).
   - Anima exclusivamente `opacity` e `transform` (`y`, `scale`), sem `pin` e sem *scroll-jacking*.
-  - Progressive enhancement: nenhum elemento inicia oculto no CSS estático; sem JS, toda a página renderiza imediatamente legível.
-- **Alpine.js (`resources/js/app.js`):**
-  - Controla exclusivamente estado efêmero de UI (`storeUi`: `mobileMenuOpen`, `searchOpen`, `cartDrawerOpen`; `dsShowcase`: toggle de stress test e overlays do showcase).
-  - Todos os fluxos essenciais (busca, catálogo, carrinho, checkout) funcionam sem JavaScript via formulários HTML/SSR nativos.
+  - Revelações de scroll utilizam `ScrollTrigger.create({ onEnter })` apenas para blocos abaixo da dobra inicial, mantendo 100% do documento visível antes da rolagem, em impressão e sem JS.
+- **Alpine.js, Focus Trap e Máscaras (`resources/js/app.js`, `focus-trap.js`, `masks.js`):**
+  - Controla exclusivamente estado efêmero de UI (`storeUi`, `catalogFilters`, `productDetail`, `checkoutForm`, `phoneFieldMask`, `copyText`, `adminUi`, `imageUploadPreview`, `dsShowcase`).
+  - Todos os drawers e modais aplicam retenção de foco (`Tab` / `Shift+Tab`), foco inicial determinístico (`[data-autofocus]`), bloqueio de scroll, fechamento por `Escape`/backdrop, restauração do foco ao gatilho original e limpeza em `pageshow` (`bfcache`).
+  - Máscaras de telefone brasileiro e CEP preservam a posição do cursor em edições intermediárias, removem DDI `+55` na colagem e permitem apagar separadores com `Backspace`.
+  - Todos os fluxos essenciais (busca, catálogo, sacola, checkout e painel admin) funcionam integralmente sem JavaScript via formulários HTML/SSR nativos.
 
 ---
 
-## 4. Showcase Local / Testing
+## 4. Showcase Local / Testing e Auditoria Visual
 
 - **Rota:** `GET /_design-system` (`DesignSystemController`), registrada **exclusivamente** quando `app()->environment(['local', 'testing'])` (inexistente / `404` em `production`).
 - Inclui toggle **Stress Test (`break-ui`)** para validação de textos extensos, SKUs sem espaço, preços altos (`R$ 999.999,99` e `R$ 0,00`) e fallback `A.925`.
-- **Nota de validação visual automatizada (Fase 5A):** A tentativa de conexão com o Chrome via DevTools falhou no host Windows por ausência de `DevToolsActivePort` (`chrome://inspect/#remote-debugging` não habilitado no ambiente local). Os screenshots automatizados em `375/390/430/768/1440px` ficam pendentes de habilitação do remote debugging ou inspeção manual em `http://127.0.0.1:8000/_design-system`.
+- **Auditoria consolidada (Fase 5F):** resultados de responsividade (`375–1440px`), WCAG 2.2 AA, bundle, SQL e Core Web Vitals laboratoriais documentados em `docs/FRONTEND-AUDIT.md`.
 
 ---
 
