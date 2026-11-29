@@ -9,6 +9,8 @@ class WooCommerceImageSource
 {
     private const HOST = 'assets.rediredi.com';
 
+    public const RECOVERY_MAX_BYTES = 16 * 1024 * 1024;
+
     private ?string $address = null;
 
     public function localPath(?string $uploads, string $relative): ?string
@@ -33,7 +35,7 @@ class WooCommerceImageSource
         return $file;
     }
 
-    public function withFile(?string $localPath, string $remote, callable $consume): mixed
+    public function withFile(?string $localPath, string $remote, callable $consume, bool $recovery = false): mixed
     {
         if ($localPath !== null) {
             return $consume(new UploadedFile($localPath, 'woocommerce-image', null, null, true));
@@ -44,7 +46,7 @@ class WooCommerceImageSource
             throw new RuntimeException('image_temp_file');
         }
         try {
-            $this->request($remote, $stream);
+            $this->request($remote, $stream, $recovery);
 
             return $consume(new UploadedFile(stream_get_meta_data($stream)['uri'], 'woocommerce-image', null, null, true));
         } finally {
@@ -70,14 +72,14 @@ class WooCommerceImageSource
         return preg_match('/[\x00-\x1f\x7f\\\\]|(?:^|\/)\.{1,2}(?:\/|$)/', $path) === 0;
     }
 
-    private function request(string $url, $stream): void
+    private function request(string $url, $stream, bool $recovery = false): void
     {
         if (! $this->canRequest($url)) {
             throw new RuntimeException('image_source_not_allowed');
         }
 
         $this->address ??= $this->publicAddress();
-        $limit = (int) config('store.images.max_kb', 5120) * 1024;
+        $limit = $recovery ? self::RECOVERY_MAX_BYTES : (int) config('store.images.max_kb', 5120) * 1024;
         $received = 0;
         $curl = curl_init($url);
 
@@ -88,7 +90,7 @@ class WooCommerceImageSource
                 CURLOPT_PROXY => '',
                 CURLOPT_RESOLVE => [self::HOST.':443:'.$this->address],
                 CURLOPT_CONNECTTIMEOUT => 4,
-                CURLOPT_TIMEOUT => 12,
+                CURLOPT_TIMEOUT => $recovery ? 18 : 12,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_SSL_OPTIONS => PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')
@@ -111,6 +113,9 @@ class WooCommerceImageSource
                 throw new RuntimeException("image_http_{$status}");
             }
             if ($ok === false || $status !== 200 || ($stream !== null && $received === 0)) {
+                if ($recovery && ($received > $limit || curl_errno($curl) === CURLE_FILESIZE_EXCEEDED)) {
+                    throw new RuntimeException('image_bytes');
+                }
                 throw new RuntimeException('image_transfer_'.curl_errno($curl));
             }
             if ($stream === null && ! in_array(strtolower((string) curl_getinfo($curl, CURLINFO_CONTENT_TYPE)), config('store.images.allowed_mimes'), true)) {

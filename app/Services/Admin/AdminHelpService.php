@@ -138,6 +138,8 @@ class AdminHelpService
                     'Para revisar peças trazidas do WooCommerce, filtre os Produtos por inativos. Confira o cadastro e a galeria, compare o saldo da variação com o estoque real e confirme o material e o preço por unidade.',
                     'Use o relatório privado para localizar itens que precisam de revisão. A loja vende apenas joias em Prata 925 com preço fixo por unidade.',
                     'Para publicar várias joias, ative as categorias revisadas e abra Produtos > Publicação em lote. Marque as peças da página, confirme a revisão e selecione Publicar joias selecionadas. Confira o resultado e trate as pendências antes de repetir.',
+                    'Uma joia ativa pode aparecer na vitrine sem estar à venda quando a variação está inativa. Confira a variação, o saldo, o preço e a foto principal antes de disponibilizá-la para compra.',
+                    'Quando uma foto antiga é recuperada, confira a galeria e a imagem principal antes de publicar a joia. As fotos já revisadas são preservadas. A recuperação mantém a visibilidade atual da peça.',
                 ],
                 'attention' => 'Para que uma cliente consiga adicionar a joia à sacola, o produto precisa estar ativo, em uma categoria ativa e possuir ao menos uma variação ativa com estoque maior que zero.',
             ],

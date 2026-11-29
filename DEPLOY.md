@@ -437,6 +437,8 @@ rm -f public/hot
 
 ---
 
+A recuperação seletiva da v0.3.2 usa os arquivos originais e o relatório privado de pendências. Faça backup do banco e das fotos antes de usar `--apply`. Consulte os limites e os passos no [guia de importação](docs/WOOCOMMERCE-IMPORT.md#recuperação-seletiva-de-fotos).
+
 ## 6. Procedimento de Rollback Seguro
 
 Caso identifique falha grave imediatamente após atualizar para `vX.Y.Z`:

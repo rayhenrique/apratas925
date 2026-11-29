@@ -5,8 +5,10 @@ namespace App\Services\Admin;
 use App\Exceptions\Admin\ProductImageException;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Services\WooCommerceImageSource;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -34,7 +36,7 @@ class ProductImageService
      *
      * @return array{mime: string, extension: string, width: int, height: int, sanitized_binary: string}
      */
-    public function validateUploadedImage(UploadedFile $file, bool $convertToWebp = false): array
+    public function validateUploadedImage(UploadedFile $file, bool $convertToWebp = false, bool $recovery = false): array
     {
         if (! $file->isValid()) {
             throw new ProductImageException('O arquivo de imagem enviado é inválido ou falhou no upload.');
@@ -47,8 +49,8 @@ class ProductImageService
 
         $maxBytes = max(1, (int) config('store.images.max_kb', 5120)) * 1024;
         $size = filesize($realPath);
-        if ($size === false || $size <= 0 || $size > $maxBytes) {
-            throw new ProductImageException('A imagem excede o tamanho máximo permitido (5 MB) ou está vazia.');
+        if ($size === false || $size <= 0 || $size > ($recovery ? WooCommerceImageSource::RECOVERY_MAX_BYTES : $maxBytes)) {
+            throw new ProductImageException('A imagem excede o tamanho máximo permitido (5 MB) ou está vazia.', ProductImageException::BYTES);
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
@@ -56,12 +58,12 @@ class ProductImageService
 
         $allowedMimes = (array) config('store.images.allowed_mimes', array_keys(self::MIME_EXTENSION_MAP));
         if (! in_array($detectedMime, $allowedMimes, true) || ! isset(self::MIME_EXTENSION_MAP[$detectedMime])) {
-            throw new ProductImageException('Formato de imagem não permitido. Envie apenas JPEG, PNG ou WebP.');
+            throw new ProductImageException('Formato de imagem não permitido. Envie apenas JPEG, PNG ou WebP.', ProductImageException::FORMAT);
         }
 
         $imageInfo = @getimagesize($realPath);
         if (! is_array($imageInfo) || count($imageInfo) < 3) {
-            throw new ProductImageException('O arquivo enviado não corresponde a uma imagem válida.');
+            throw new ProductImageException('O arquivo enviado não corresponde a uma imagem válida.', ProductImageException::FORMAT);
         }
 
         $width = (int) $imageInfo[0];
@@ -69,7 +71,7 @@ class ProductImageService
         $imageType = (int) $imageInfo[2];
 
         if ((self::IMAGETYPE_MIME_MAP[$imageType] ?? null) !== $detectedMime) {
-            throw new ProductImageException('O conteúdo interno da imagem diverge do tipo declarado.');
+            throw new ProductImageException('O conteúdo interno da imagem diverge do tipo declarado.', ProductImageException::FORMAT);
         }
 
         $minWidth = max(1, (int) config('store.images.min_width', 100));
@@ -77,22 +79,47 @@ class ProductImageService
         $maxWidth = max($minWidth, (int) config('store.images.max_width', 4096));
         $maxHeight = max($minHeight, (int) config('store.images.max_height', 4096));
 
-        if ($width < $minWidth || $height < $minHeight || $width > $maxWidth || $height > $maxHeight) {
+        if ($width < $minWidth || $height < $minHeight || $width > ($recovery ? 8192 : $maxWidth) || $height > ($recovery ? 8192 : $maxHeight)) {
             throw new ProductImageException(
-                "Dimensões da imagem ({$width}x{$height}px) fora do intervalo permitido ({$minWidth}x{$minHeight} até {$maxWidth}x{$maxHeight}px)."
+                "Dimensões da imagem ({$width}x{$height}px) fora do intervalo permitido ({$minWidth}x{$minHeight} até {$maxWidth}x{$maxHeight}px).",
+                ProductImageException::DIMENSIONS,
             );
         }
 
         $maxPixels = max(10_000, (int) config('store.images.max_pixels', 12_500_000));
+        if ($recovery) {
+            $maxPixels = min($maxPixels, 12_500_000);
+        }
         $totalPixels = $width * $height;
 
         if ($totalPixels <= 0 || $totalPixels > $maxPixels) {
             throw new ProductImageException(
-                "A quantidade total de pixels ({$totalPixels}) excede o limite de segurança ({$maxPixels})."
+                "A quantidade total de pixels ({$totalPixels}) excede o limite de segurança ({$maxPixels}).",
+                ProductImageException::PIXELS,
             );
         }
 
-        $this->assertSafeMemoryBudgetBeforeDecode($totalPixels);
+        $legacyReason = null;
+        $finalWidth = $width;
+        $finalHeight = $height;
+        if ($recovery) {
+            $legacyReason = match (true) {
+                $size > $maxBytes => 'image_bytes',
+                $width > $maxWidth || $height > $maxHeight => 'image_dimensions',
+                default => $this->legacyMemoryReason($totalPixels),
+            };
+            $longEdge = max($width, $height);
+            $targetEdge = min(1600, $maxWidth, $maxHeight, $longEdge);
+            $finalWidth = intdiv($width * $targetEdge, $longEdge);
+            $finalHeight = intdiv($height * $targetEdge, $longEdge);
+            if ($finalWidth < $minWidth || $finalHeight < $minHeight) {
+                throw new ProductImageException('A imagem tratada fica abaixo das dimensões mínimas.', ProductImageException::DIMENSIONS);
+            }
+            // Budget the decoder, the smaller canvas, EXIF rotation and the WebP encoder.
+            $this->assertMemoryBudget($totalPixels * 6 + $finalWidth * $finalHeight * 14 + 4 * 1024 * 1024, 112 * 1024 * 1024);
+        } else {
+            $this->assertSafeMemoryBudgetBeforeDecode($totalPixels);
+        }
 
         $sourceImage = match ($detectedMime) {
             'image/jpeg' => @imagecreatefromjpeg($realPath),
@@ -102,20 +129,21 @@ class ProductImageService
         };
 
         if (! $sourceImage instanceof \GdImage) {
-            throw new ProductImageException('Não foi possível decodificar a imagem enviada; o arquivo pode estar corrompido.');
+            throw new ProductImageException('Não foi possível decodificar a imagem enviada; o arquivo pode estar corrompido.', ProductImageException::DECODE);
         }
 
-        if ($detectedMime === 'image/jpeg') {
-            $sourceImage = $this->applyExifOrientationIfNeeded($sourceImage, $realPath);
+        if (! $recovery) {
+            if ($detectedMime === 'image/jpeg') {
+                $sourceImage = $this->applyExifOrientationIfNeeded($sourceImage, $realPath);
+            }
+            $finalWidth = imagesx($sourceImage);
+            $finalHeight = imagesy($sourceImage);
         }
-
-        $finalWidth = imagesx($sourceImage);
-        $finalHeight = imagesy($sourceImage);
 
         $cleanCanvas = imagecreatetruecolor($finalWidth, $finalHeight);
         if (! $cleanCanvas instanceof \GdImage) {
             unset($sourceImage);
-            throw new ProductImageException('Falha ao alocar buffer seguro para processamento da imagem.');
+            throw new ProductImageException('Falha ao alocar buffer seguro para processamento da imagem.', ProductImageException::MEMORY);
         }
 
         if ($detectedMime === 'image/png' || $detectedMime === 'image/webp') {
@@ -128,15 +156,26 @@ class ProductImageService
             imagefilledrectangle($cleanCanvas, 0, 0, $finalWidth, $finalHeight, (int) $white);
         }
 
-        if (! imagecopy($cleanCanvas, $sourceImage, 0, 0, 0, 0, $finalWidth, $finalHeight)) {
+        $copied = $recovery
+            ? imagecopyresampled($cleanCanvas, $sourceImage, 0, 0, 0, 0, $finalWidth, $finalHeight, $width, $height)
+            : imagecopy($cleanCanvas, $sourceImage, 0, 0, 0, 0, $finalWidth, $finalHeight);
+        if (! $copied) {
             unset($sourceImage, $cleanCanvas);
-            throw new ProductImageException('Falha ao sanitizar os pixels da imagem enviada.');
+            throw new ProductImageException('Falha ao sanitizar os pixels da imagem enviada.', ProductImageException::DECODE);
         }
         unset($sourceImage);
 
-        $outputMime = $convertToWebp ? 'image/webp' : $detectedMime;
+        if ($recovery && $detectedMime === 'image/jpeg') {
+            $cleanCanvas = $this->applyExifOrientationIfNeeded($cleanCanvas, $realPath);
+            $finalWidth = imagesx($cleanCanvas);
+            $finalHeight = imagesy($cleanCanvas);
+        }
+        $outputMime = ($convertToWebp || $recovery) ? 'image/webp' : $detectedMime;
         $sanitizedBinary = $this->encodeCleanCanvas($cleanCanvas, $outputMime);
         unset($cleanCanvas);
+        if ($recovery && (strlen($sanitizedBinary) > $maxBytes || (@getimagesizefromstring($sanitizedBinary)[2] ?? null) !== IMAGETYPE_WEBP)) {
+            throw new ProductImageException('O WebP tratado não passou na conferência final.', ProductImageException::ENCODE);
+        }
 
         return [
             'mime' => $outputMime,
@@ -144,6 +183,7 @@ class ProductImageService
             'width' => $finalWidth,
             'height' => $finalHeight,
             'sanitized_binary' => $sanitizedBinary,
+            ...($recovery ? ['legacy_reason' => $legacyReason] : []),
         ];
     }
 
@@ -241,6 +281,61 @@ class ProductImageService
         $fileName = sprintf('%s-%s-8%s-8%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 12, 3), substr($hash, 15, 3), substr($hash, 18, 12));
 
         return "products/{$product->id}/{$fileName}.webp";
+    }
+
+    public function recoveryBlock(Collection $gallery, string $path, int $position, array $originalPositions): ?string
+    {
+        $disk = Storage::disk(config('store.images.disk'));
+        if ($gallery->contains('path', $path)) {
+            return $disk->exists($path) ? 'image_already_present' : 'image_existing_record_without_file';
+        }
+        if ($disk->exists($path)) {
+            return 'image_existing_file';
+        }
+        if ($gallery->contains('sort_order', $position)
+            || $gallery->contains(fn (ProductImage $image): bool => ($originalPositions[$image->path] ?? null) !== $image->sort_order)
+            || ($gallery->isNotEmpty() && ! $gallery->contains('is_primary', true))) {
+            return 'image_gallery_manually_changed';
+        }
+
+        return null;
+    }
+
+    public function storeRecovered(Product $product, string $key, int $position, array $originalPositions, string $binary): ?string
+    {
+        $path = $this->importPath($product, $key);
+
+        return DB::transaction(function () use ($product, $path, $position, $originalPositions, $binary): ?string {
+            $locked = Product::query()->whereKey($product->id)->lockForUpdate()->first();
+            if ($locked === null) {
+                return 'image_product_unavailable';
+            }
+            $gallery = $locked->images()->lockForUpdate()->get();
+            $block = $this->recoveryBlock($gallery, $path, $position, $originalPositions);
+            if ($block !== null) {
+                return $block;
+            }
+            if ($locked->is_active && $gallery->isEmpty()) {
+                return 'image_active_product_without_primary';
+            }
+            $disk = Storage::disk(config('store.images.disk'));
+            if (! $disk->put($path, $binary, ['visibility' => 'public'])) {
+                return 'image_storage';
+            }
+            try {
+                $locked->images()->create([
+                    'path' => $path,
+                    'alt_text' => $locked->name,
+                    'is_primary' => $gallery->isEmpty(),
+                    'sort_order' => $position,
+                ]);
+            } catch (Throwable $exception) {
+                $this->safeDeleteFromDisk($disk, $path);
+                throw $exception;
+            }
+
+            return null;
+        });
     }
 
     /**
@@ -419,8 +514,24 @@ class ProductImageService
         $estimatedBytes = ($totalPixels * 10) + (2 * 1024 * 1024);
         $configuredMaxBytes = max(1024 * 1024, (int) config('store.images.max_memory_bytes', 64 * 1024 * 1024));
 
+        $this->assertMemoryBudget($estimatedBytes, $configuredMaxBytes);
+    }
+
+    private function legacyMemoryReason(int $pixels): ?string
+    {
+        try {
+            $this->assertSafeMemoryBudgetBeforeDecode($pixels);
+        } catch (ProductImageException $exception) {
+            return $exception->imageReason();
+        }
+
+        return null;
+    }
+
+    private function assertMemoryBudget(int $estimatedBytes, int $configuredMaxBytes): void
+    {
         if ($estimatedBytes > $configuredMaxBytes) {
-            throw new ProductImageException('A imagem exige memória excessiva para decodificação segura.');
+            throw new ProductImageException('A imagem exige memória excessiva para decodificação segura.', ProductImageException::MEMORY);
         }
 
         $phpMemoryLimit = $this->parseIniBytes((string) ini_get('memory_limit'));
@@ -429,7 +540,7 @@ class ProductImageService
             $safetyReserve = 8 * 1024 * 1024;
 
             if ($estimatedBytes > ($availableBytes - $safetyReserve)) {
-                throw new ProductImageException('Memória disponível insuficiente para processar esta imagem com segurança.');
+                throw new ProductImageException('Memória disponível insuficiente para processar esta imagem com segurança.', ProductImageException::MEMORY);
             }
         }
     }
@@ -528,11 +639,11 @@ class ProductImageService
             $binary = ob_get_clean();
         } catch (Throwable $exception) {
             ob_end_clean();
-            throw new ProductImageException('Falha ao reencodificar a imagem enviada.', 0, $exception);
+            throw new ProductImageException('Falha ao reencodificar a imagem enviada.', ProductImageException::ENCODE, $exception);
         }
 
         if (! $ok || ! is_string($binary) || $binary === '') {
-            throw new ProductImageException('Não foi possível reencodificar a imagem de forma segura.');
+            throw new ProductImageException('Não foi possível reencodificar a imagem de forma segura.', ProductImageException::ENCODE);
         }
 
         return $binary;

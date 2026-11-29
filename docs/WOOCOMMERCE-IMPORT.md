@@ -80,3 +80,27 @@ O relatório em `storage/app/private/woocommerce-import` conta cada registro com
 5. Confira as joias publicadas na vitrine. Mantenha relatórios, backups e fotos originais na área privada.
 
 Use `--curated` no fluxo comercial. A sondagem legada `--probe-images` roda separadamente.
+
+## Recuperação seletiva de fotos
+
+Use o relatório privado da última retomada que ainda liste as fotos pendentes, junto com o CSV e o XML originais. O comando inspeciona somente os itens identificados por linha, ID legado, SKU e posição. A inspeção baixa e valida os originais em sequência e grava um relatório privado. Para armazenar as imagens aprovadas, acrescente `--apply` após o backup do banco e do armazenamento.
+
+```bash
+/usr/bin/php8.4 artisan catalog:recover-woocommerce-images \
+  --csv="$HOME/woocommerce-private/produtos.csv" \
+  --xml="$HOME/woocommerce-private/wordpress.xml" \
+  --report="$HOME/woocommerce-private/pendencias.jsonl" --limit=20
+
+/usr/bin/php8.4 artisan catalog:recover-woocommerce-images \
+  --csv="$HOME/woocommerce-private/produtos.csv" \
+  --xml="$HOME/woocommerce-private/wordpress.xml" \
+  --report="$HOME/woocommerce-private/pendencias.jsonl" --apply
+```
+
+No WampServer, substitua `/usr/bin/php8.4` por `C:/wamp64/bin/php/php8.4.15/php.exe`. Para um piloto isolado, use `--env=testing` com `apratas925_testing`, cópia dos cadastros vinculados e um disco de fotos separado. Acrescente `--uploads` para preferir a cópia local dos anexos. Em produção, a gravação exige confirmação interativa.
+
+A recuperação exclusiva aceita até 16 MiB no original, 8.192 px por lado e 12,5 megapixels, respeitando também o limite configurado de pixels quando for menor. O download HTTPS tem até 18 s e a imagem só é gravada se a preparação couber em 25 s. A decodificação continua sujeita ao orçamento estimado de memória (teto de 112 MiB e memória disponível no PHP). O redimensionamento mantém a proporção e reduz a maior dimensão para até 1.600 px antes de gerar o WebP. O limite da importação comum e dos uploads administrativos continua em 5 MiB. Os originais remotos continuam restritos ao servidor HTTPS permitido, com DNS validado e endereço fixado para a transferência.
+
+O relatório de recuperação fica em `storage/app/private/woocommerce-import`. Ele registra cada foto recuperada, preservada ou ainda indisponível e os bloqueios reproduzidos. Quando a rejeição anterior era genérica e não se repete, a causa histórica permanece indeterminada. Uma galeria com caminho ou posição alterados fica para revisão. A recuperação não substitui fotos, não muda a principal existente e não altera preço, estoque ou status. Uma foto recuperada para um produto inativo pode passar a ser sua primeira imagem principal. A publicação continua sendo uma decisão no painel.
+
+Um produto ativo com variação inativa pode aparecer na vitrine e permanece indisponível para compra. O lote de publicação reporta esse caso para revisão manual.

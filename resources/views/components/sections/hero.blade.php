@@ -16,9 +16,9 @@
 
 <section aria-labelledby="hero-heading" class="border-b border-divider bg-linen">
     <div class="editorial-container py-10 sm:py-16 lg:py-24">
-        <div class="grid items-center gap-10 lg:grid-cols-12 lg:gap-16">
+        <div class="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
             {{-- Narrativa Editorial --}}
-            <div class="space-y-6 lg:col-span-7">
+            <div class="min-w-0 space-y-6 lg:col-span-7">
                 <div data-anim="hero-eyebrow" class="flex items-center gap-3">
                     <span class="h-px w-8 bg-ink/40" aria-hidden="true"></span>
                     <p class="text-[11px] font-medium uppercase tracking-[0.24em] text-graphite">
@@ -74,8 +74,8 @@
             </div>
 
             {{-- Composição Fotográfica 4:5 (estilo galeria editorial, sem excesso de molduras aninhadas) --}}
-            <div class="lg:col-span-5" data-anim="hero-media">
-                <figure class="mx-auto max-w-md">
+            <div class="min-w-0 lg:col-span-5" data-anim="hero-media">
+                <figure class="mx-auto w-full max-w-md">
                     @if ($heroProduct)
                         <a
                             href="{{ route('products.show', $heroProduct->slug) }}"

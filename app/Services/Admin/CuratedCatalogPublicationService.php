@@ -37,10 +37,6 @@ class CuratedCatalogPublicationService
         if ($product === null || $checkpoint === null) {
             return 'Produto indisponível para publicação em lote.';
         }
-        if ($product->is_active) {
-            return 'already_active';
-        }
-
         $category = Category::query()->whereKey($product->category_id)->sharedLock()->first();
         if ($category === null || ! $category->is_active) {
             return 'Ative a categoria do produto.';
@@ -62,6 +58,10 @@ class CuratedCatalogPublicationService
         if ($primary === null || ! $this->images->isManagedPath($primary->path)
             || ! Storage::disk(config('store.images.disk'))->exists($primary->path)) {
             return 'Adicione uma foto principal válida.';
+        }
+
+        if ($product->is_active) {
+            return $variant->is_active ? 'already_active' : 'Revise a variação inativa do produto já publicado.';
         }
 
         if (! $variant->is_active) {

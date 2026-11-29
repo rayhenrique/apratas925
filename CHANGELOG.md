@@ -7,6 +7,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [v0.3.2] - 2026-11-29
+
+- Corrige o dimensionamento intrínseco da grade do destaque na Home em telas estreitas.
+- Adiciona recuperação seletiva de pendências WooCommerce por relatório, com orçamento dedicado para originais e redimensionamento proporcional antes da codificação WebP.
+- Valida novamente os critérios do lote para produtos já ativos e informa quando a variação está inativa, sem alterar automaticamente o cadastro.
+
 ## [v0.3.1] - 2026-11-29
 
 ### Adicionado

@@ -130,6 +130,15 @@ class WooCommerceCuratedCatalogTest extends TestCase
         $this->from('/favicon.ico')->post($route.'?q=Anel&page=2', $payload)
             ->assertRedirect(route('admin.products.index', ['curated' => '1', 'q' => 'Anel']))
             ->assertSessionHas('status', 'Publicados: 0. Já ativos: 2. Pendentes: 8.');
+
+        $first->variants()->update(['is_active' => false]);
+        $this->assertFalse($first->fresh()->isAvailableForSale());
+        $this->post($route, ['product_ids' => [$first->id], 'confirm_publication' => '1'])
+            ->assertSessionHas('bulk_publication_failures', [
+                $first->id => 'Revise a variação inativa do produto já publicado.',
+            ]);
+        $this->assertTrue($first->fresh()->is_active);
+        $this->assertFalse($first->variants()->sole()->is_active);
     }
 
     private function import(array $options): array
