@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto.** O proprietário confirmou o deploy manual da v0.2.0 na Hostinger VPS com CloudPanel. A v0.3.0 acrescenta a [importação do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md) com simulação, retomada de fotos e revisão no painel antes da publicação. O [guia de deploy](DEPLOY.md) descreve a atualização manual. Mercado Pago permanece desativado.
+> **Estado atual do projeto.** O proprietário confirmou o deploy manual da v0.2.0 na Hostinger VPS com CloudPanel. A próxima atualização da VPS segue diretamente para a v0.3.1, com [seleção do catálogo WooCommerce e publicação em lote](docs/WOOCOMMERCE-IMPORT.md). Mercado Pago permanece desativado.
 
 ---
 
@@ -112,7 +112,8 @@ Acesse no navegador: `http://127.0.0.1:8000`
 - **[x] Fases 1–6:** MVP local homologado (`v0.1.0-mvp-local`).
 - **[x] Fase 7:** Central de Ajuda, Manual do Sistema, Controle de Versões (`v0.2.0`) e [`DEPLOY.md`](DEPLOY.md).
 - **[x] Fase 8:** Deploy manual da v0.2.0 confirmado pelo proprietário. As verificações operacionais pendentes constam no [roteiro](docs/TASKS.md).
-- **[x] v0.3.0:** [Importação do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md). A execução em produção e a publicação ficam a cargo do proprietário.
+- **[x] v0.3.0:** Importador WooCommerce publicado no GitHub.
+- **[x] v0.3.1:** [Seleção e publicação do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md). A atualização, a importação e a publicação em produção ficam a cargo do proprietário.
 - **[ ] Fase 9:** Integração Mercado Pago na VPS (PIX e Cartão em Sandbox -> Produção).
 - **[ ] Fase 10:** Homologação física (Android/iOS e WebViews Instagram/WhatsApp), acervo fotográfico definitivo e lançamento.
 

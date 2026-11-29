@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\Admin\AdminDomainException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BulkPublishProductRequest;
 use App\Http\Requests\Admin\ProductIndexRequest;
 use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\Admin\AdminCatalogService;
+use App\Services\Admin\CuratedCatalogPublicationService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -24,11 +27,16 @@ class ProductController extends Controller
         $this->authorize('viewAny', Product::class);
 
         $filters = $request->validated();
+        $products = $this->catalogService->paginateProducts($filters);
 
         return view('admin.products.index', [
-            'products' => $this->catalogService->paginateProducts($filters),
+            'products' => $products,
             'categories' => Category::query()->ordered()->get(),
             'filters' => $filters,
+            'bulkPublishUrl' => route('admin.products.bulk-publish', [
+                ...Arr::only($filters, BulkPublishProductRequest::RETURN_FILTERS),
+                'page' => $products->currentPage(),
+            ]),
         ]);
     }
 
@@ -39,6 +47,15 @@ class ProductController extends Controller
         return view('admin.products.create', [
             'categories' => Category::query()->ordered()->get(),
         ]);
+    }
+
+    public function bulkPublish(BulkPublishProductRequest $request, CuratedCatalogPublicationService $publication): RedirectResponse
+    {
+        $result = $publication->publish($request->validated('product_ids'));
+
+        return redirect()->to($request->selectionUrl())
+            ->with('status', "Publicados: {$result['published']}. Já ativos: {$result['already_active']}. Pendentes: ".count($result['blocked']).'.')
+            ->with('bulk_publication_failures', $result['blocked']);
     }
 
     public function store(StoreProductRequest $request): RedirectResponse

@@ -374,9 +374,9 @@ Com a proteção Basic Auth ainda ativa, valide ponta a ponta:
 
 ## 5. Procedimento de Atualizações Futuras (Por Tags Git)
 
-O proprietário confirmou a implantação manual da v0.2.0. As verificações operacionais pendentes estão no [roteiro](docs/TASKS.md).
+O proprietário confirmou a implantação manual da v0.2.0. A atualização manual prevista segue diretamente para `v0.3.1`. O [roteiro](docs/TASKS.md) reúne as verificações operacionais pendentes.
 
-Na v0.3.0, a migration incremental cria os registros internos de retomada. Confirme que PHP 8.4 tem XMLReader, GD com WebP e cURL com certificados confiáveis. Preserve o banco e o armazenamento persistente antes de importar e mantenha `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Depois de atualizar pela tag, siga o [guia de importação](docs/WOOCOMMERCE-IMPORT.md).
+A atualização direta executa as migrations incrementais das duas versões. Confirme que PHP 8.4 tem XMLReader, GD com WebP e cURL com certificados confiáveis. Preserve o banco e o armazenamento persistente antes de importar e mantenha `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Depois de atualizar pela tag `v0.3.1`, use `--curated` conforme o [guia de importação](docs/WOOCOMMERCE-IMPORT.md).
 
 Sempre que uma nova versão homologada (ex.: `v0.3.0`) for publicada no GitHub com sua respectiva tag Git, siga exatamente esta ordem via SSH com o usuário `apratas925-novo`:
 

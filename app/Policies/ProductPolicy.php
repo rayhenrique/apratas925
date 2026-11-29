@@ -22,6 +22,11 @@ class ProductPolicy
         return $user->isAdmin();
     }
 
+    public function publishCurated(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function update(User $user, Product $product): bool
     {
         return $user->isAdmin();

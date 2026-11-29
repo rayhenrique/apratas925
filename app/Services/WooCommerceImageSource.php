@@ -57,16 +57,22 @@ class WooCommerceImageSource
         $this->request($remote, null);
     }
 
-    private function request(string $url, $stream): void
+    public function canRequest(string $url): bool
     {
         $parts = parse_url($url);
         if ($parts === false || ($parts['scheme'] ?? null) !== 'https' || ($parts['host'] ?? null) !== self::HOST
             || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || isset($parts['fragment'])
             || ! isset($parts['path']) || preg_match('/[\x00-\x20\x7f\\\\]/', $url)) {
-            throw new RuntimeException('image_source_not_allowed');
+            return false;
         }
         $path = rawurldecode($parts['path']);
-        if (preg_match('/[\x00-\x1f\x7f\\\\]|(?:^|\/)\.{1,2}(?:\/|$)/', $path)) {
+
+        return preg_match('/[\x00-\x1f\x7f\\\\]|(?:^|\/)\.{1,2}(?:\/|$)/', $path) === 0;
+    }
+
+    private function request(string $url, $stream): void
+    {
+        if (! $this->canRequest($url)) {
             throw new RuntimeException('image_source_not_allowed');
         }
 

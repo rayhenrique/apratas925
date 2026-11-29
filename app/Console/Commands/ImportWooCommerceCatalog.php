@@ -17,7 +17,8 @@ class ImportWooCommerceCatalog extends Command
         {--uploads= : Raiz privada com o conteúdo de wp-content/uploads}
         {--dry-run : Simula a importação, modo padrão}
         {--apply : Grava produtos e imagens}
-        {--limit= : Limita aos primeiros N registros da origem}
+        {--curated : Seleciona joias em Prata 925 com preço fixo por unidade}
+        {--limit= : Limita os registros da origem ou, com --curated, os itens selecionados}
         {--batch-size=50 : Registros consultados por lote (1 a 500)}
         {--skip-images : Não processa arquivos de imagem}
         {--resume : Retoma imagens pendentes dos produtos já importados}
@@ -29,10 +30,11 @@ class ImportWooCommerceCatalog extends Command
     {
         try {
             $apply = (bool) $this->option('apply');
+            $curated = (bool) $this->option('curated');
             $resume = (bool) $this->option('resume');
             $probe = $this->optionInteger('probe-images', 20);
             if (($apply && ($this->option('dry-run') || $probe !== null)) || ($resume && ! $apply)
-                || ($probe !== null && ($this->option('dry-run') || $this->option('skip-images')))) {
+                || ($probe !== null && ($curated || $this->option('dry-run') || $this->option('skip-images')))) {
                 throw new InvalidArgumentException('Opções incompatíveis. A sondagem de fotos é um modo separado e --resume exige --apply.');
             }
 
@@ -61,6 +63,7 @@ class ImportWooCommerceCatalog extends Command
                 (bool) $this->option('skip-images'),
                 $resume,
                 $probe,
+                $curated,
             );
 
             $this->line(json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));

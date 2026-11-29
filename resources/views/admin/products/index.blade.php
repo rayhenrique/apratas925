@@ -3,6 +3,7 @@
 @section('title', 'Produtos — Administração A. Pratas 925')
 
 @php
+    $bulkPublishing = ($filters['curated'] ?? null) === '1';
     $hasFilters = ($filters['q'] ?? '') !== ''
         || ($filters['category_id'] ?? '') !== ''
         || ($filters['status'] ?? '') !== ''
@@ -22,6 +23,15 @@
         ]"
     >
         <x-slot:actions>
+            @if ($bulkPublishing)
+                <x-ui.button :href="route('admin.products.index')" variant="secondary" size="sm">
+                    Todos os produtos
+                </x-ui.button>
+            @else
+                <x-ui.button :href="route('admin.products.index', ['curated' => '1'])" variant="secondary" size="sm">
+                    Publicação em lote
+                </x-ui.button>
+            @endif
             <x-ui.button :href="route('admin.products.create')" variant="primary" size="sm">
                 Novo Produto
             </x-ui.button>
@@ -30,9 +40,12 @@
 
     <x-admin.filter-bar
         :action="route('admin.products.index')"
-        :reset-href="route('admin.products.index')"
+        :reset-href="route('admin.products.index', $bulkPublishing ? ['curated' => '1'] : [])"
         :has-filters="$hasFilters"
     >
+        @if ($bulkPublishing)
+            <input type="hidden" name="curated" value="1">
+        @endif
         <div class="min-w-[200px] flex-1">
             <label for="prod-filter-q" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Buscar</label>
             <input
@@ -57,6 +70,7 @@
             </select>
         </div>
 
+        @unless ($bulkPublishing)
         <div class="w-full sm:w-36">
             <label for="prod-filter-status" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Status</label>
             <select id="prod-filter-status" name="status" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
@@ -65,6 +79,7 @@
                 <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>Inativos</option>
             </select>
         </div>
+        @endunless
 
         <div class="w-full sm:w-36">
             <label for="prod-filter-featured" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Destaque</label>
@@ -75,6 +90,7 @@
             </select>
         </div>
 
+        @unless ($bulkPublishing)
         <div class="w-full sm:w-40">
             <label for="prod-filter-trashed" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Lixeira</label>
             <select id="prod-filter-trashed" name="trashed" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
@@ -83,6 +99,7 @@
                 <option value="only" @selected(($filters['trashed'] ?? '') === 'only')>Somente lixeira</option>
             </select>
         </div>
+        @endunless
 
         <div class="w-full sm:w-40">
             <label for="prod-filter-sort" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Ordenar</label>
@@ -95,11 +112,48 @@
         </div>
     </x-admin.filter-bar>
 
+    @if ($bulkPublishing)
+        @if (session('bulk_publication_failures'))
+            <section class="mb-5 rounded-[4px] border border-hairline bg-linen p-4 text-sm" aria-labelledby="bulk-pending">
+                <h2 id="bulk-pending" class="font-medium text-ink">Joias que precisam de revisão</h2>
+                <ul class="mt-2 list-disc space-y-1 pl-5 text-graphite">
+                    @foreach (session('bulk_publication_failures') as $id => $reason)
+                        <li>Produto #{{ $id }} · {{ $reason }}</li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+        @unless ($products->isEmpty())
+            <form method="POST" id="bulk-publish-products" action="{{ $bulkPublishUrl }}"
+                  class="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-[4px] border border-hairline bg-surface p-4"
+                  aria-labelledby="bulk-publish-title" novalidate>
+                @csrf
+                <div>
+                    <h2 id="bulk-publish-title" class="font-medium text-ink">Publicar joias revisadas</h2>
+                    <p id="bulk-selection-help" class="mt-1 text-sm text-graphite">Marque as joias desta página que já conferiu. As aprovadas ficarão visíveis na loja.</p>
+                    @if ($errors->has('product_ids') || $errors->has('product_ids.*'))
+                        <p class="mt-1 text-sm text-status-soldout" role="alert">{{ $errors->first('product_ids') ?: $errors->first('product_ids.*') }}</p>
+                    @endif
+                    <label class="mt-2 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-ink">
+                        <input type="checkbox" name="confirm_publication" value="1" required
+                               class="size-5 accent-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+                               @error('confirm_publication') aria-invalid="true" aria-describedby="bulk-confirm-error" @enderror>
+                        Revisei as joias marcadas e confirmo a publicação.
+                    </label>
+                    @error('confirm_publication')
+                        <p id="bulk-confirm-error" class="text-sm text-status-soldout" role="alert">{{ $message }}</p>
+                    @enderror
+                </div>
+                <x-ui.button type="submit" variant="primary" size="sm">Publicar joias selecionadas</x-ui.button>
+            </form>
+        @endunless
+    @endif
+
     <x-admin.table-card>
         @if ($products->isEmpty())
             <x-admin.empty-state
-                title="Nenhum produto encontrado."
-                description="Tente alterar os filtros ou cadastre um novo produto em Prata 925."
+                :title="$bulkPublishing ? 'Nenhuma joia selecionada aguarda publicação.' : 'Nenhum produto encontrado.'"
+                :description="$bulkPublishing ? 'Ajuste os filtros ou conclua a importação da seleção WooCommerce.' : 'Tente alterar os filtros ou cadastre um novo produto em Prata 925.'"
             >
                 <x-ui.button :href="route('admin.products.create')" variant="primary" size="sm">
                     Novo Produto
@@ -109,6 +163,9 @@
             <table class="w-full min-w-[780px] text-left text-sm">
                 <thead>
                     <tr class="border-b border-divider bg-linen/70 text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">
+                        @if ($bulkPublishing)
+                            <th scope="col" class="px-4 py-3">Selecionar</th>
+                        @endif
                         <th class="px-5 py-3">Produto</th>
                         <th class="px-5 py-3">Categoria</th>
                         <th class="px-5 py-3">Preço Base</th>
@@ -120,6 +177,16 @@
                 <tbody class="divide-y divide-divider">
                     @foreach ($products as $product)
                         <tr class="hover:bg-alabaster/70">
+                            @if ($bulkPublishing)
+                                <td class="px-4">
+                                    <label class="flex size-11 cursor-pointer items-center justify-center">
+                                        <input type="checkbox" name="product_ids[]" value="{{ $product->id }}" form="bulk-publish-products"
+                                               class="size-5 accent-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+                                               aria-label="Selecionar {{ $product->name }}" aria-describedby="bulk-selection-help"
+                                               @checked(in_array((string) $product->id, (array) old('product_ids'), true))>
+                                    </label>
+                                </td>
+                            @endif
                             <td class="px-5 py-3.5">
                                 <p class="font-medium text-ink break-words">{{ $product->name }}</p>
                                 <p class="font-mono text-xs text-graphite">{{ $product->slug }}</p>

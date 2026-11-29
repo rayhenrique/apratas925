@@ -24,6 +24,7 @@ class ProductIndexRequest extends FormRequest
             'featured' => $this->trimScalarOrKeepNonScalar('featured', null),
             'trashed' => $this->trimScalarOrKeepNonScalar('trashed', null),
             'ordenar' => $this->trimScalarOrKeepNonScalar('ordenar', null),
+            'curated' => $this->trimScalarOrKeepNonScalar('curated', null),
         ]);
     }
 
@@ -39,6 +40,7 @@ class ProductIndexRequest extends FormRequest
             'featured' => ['nullable', 'string', Rule::in(['1', '0'])],
             'trashed' => ['nullable', 'string', Rule::in(['without', 'with', 'only'])],
             'ordenar' => ['nullable', 'string', Rule::in(['recent', 'name_asc', 'price_asc', 'price_desc'])],
+            'curated' => ['nullable', 'string', Rule::in(['1'])],
         ];
     }
 }

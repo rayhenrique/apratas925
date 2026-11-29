@@ -129,6 +129,7 @@ Route::middleware(['auth', 'admin', 'sensitive.headers'])
         Route::get('/produtos', [AdminProductController::class, 'index'])->name('products.index');
         Route::get('/produtos/criar', [AdminProductController::class, 'create'])->name('products.create');
         Route::post('/produtos', [AdminProductController::class, 'store'])->name('products.store');
+        Route::post('/produtos/publicar-em-lote', [AdminProductController::class, 'bulkPublish'])->name('products.bulk-publish');
         Route::get('/produtos/{product}/editar', [AdminProductController::class, 'edit'])
             ->whereNumber('product')
             ->name('products.edit');

@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\Admin\AdminCatalogService;
 use App\Services\Admin\ProductImageService;
+use Generator;
 use Illuminate\Database\Connection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class WooCommerceImportService
         private WooCommerceImageSource $source,
         private AdminCatalogService $catalog,
         private ProductImageService $images,
+        private WooCommerceCuratedSelection $curation,
     ) {}
 
     public function run(
@@ -37,6 +39,7 @@ class WooCommerceImportService
         bool $skipImages = false,
         bool $resume = false,
         ?int $probe = null,
+        bool $curated = false,
     ): array {
         $start = hrtime(true);
         $csv = $this->export->file($csv, 32 * 1024 * 1024);
@@ -60,6 +63,16 @@ class WooCommerceImportService
             'image_writes' => 0, 'image_failures' => 0, 'probes_ok' => 0, 'probes_failed' => 0,
             'storage_bytes' => 0, 'sql_queries' => 0, 'issues' => [],
         ];
+        if ($curated) {
+            $stats['selection'] = [
+                'selected' => 0, 'excluded' => 0, 'excluded_by_reason' => [],
+                'review' => 0, 'review_by_reason' => [], 'by_category' => [],
+                'price_min_cents' => null, 'price_max_cents' => null,
+                'products_with_local_image' => 0, 'products_with_https_image_only' => 0,
+                'local_image_references' => 0, 'https_image_references' => 0,
+                'estimated_webp_bytes' => 0, 'beyond_limit' => 0,
+            ];
+        }
         $directory = storage_path('app/private/woocommerce-import');
         if (! is_dir($directory) && ! @mkdir($directory, 0700, true) && ! is_dir($directory)) {
             throw new RuntimeException('Falha ao criar a pasta de relatórios privados.');
@@ -77,7 +90,8 @@ class WooCommerceImportService
         try {
             $hasCheckpoints = Schema::hasTable('woocommerce_imports');
             if ($apply) {
-                if (! $hasCheckpoints || $db->getDriverName() !== 'mysql') {
+                if (! $hasCheckpoints || $db->getDriverName() !== 'mysql'
+                    || ($curated && ! Schema::hasColumn('woocommerce_imports', 'curated'))) {
                     throw new RuntimeException('Aplique as migrations no banco MySQL de destino antes de usar --apply.');
                 }
                 $lock = $this->lock($db);
@@ -85,14 +99,20 @@ class WooCommerceImportService
             }
 
             [$slugs, $attachments] = $this->export->xmlIndex($xml);
+            $duplicates = $curated ? $this->duplicateIdentities($csv, $slugs) : [];
             $seenIds = $seenSkus = $seenSlugs = $categoryPaths = $imageKeys = [];
             $batch = [];
-            foreach ($this->export->rows($csv) as $record => $row) {
-                if ($limit !== null && $record > $limit) {
+            foreach ($this->orderedRows($csv, $attachments, $curated, $uploads) as $record => [$row, $references, $availability]) {
+                if (! $curated && $limit !== null && $record > $limit) {
                     break;
                 }
                 $stats['rows']++;
                 if ($row === null) {
+                    if ($curated) {
+                        $this->disposition($report, $stats, ['row' => $record], 'excluded', 'csv_registro_invalido');
+
+                        continue;
+                    }
                     $stats['skipped']++;
                     $this->issue($report, $stats, ['row' => $record], 'csv_registro_invalido');
 
@@ -104,20 +124,35 @@ class WooCommerceImportService
                 foreach ($data['category_paths'] as $path) {
                     $categoryPaths[$path] = true;
                 }
-                $data['images'] = $this->imageReferences($row['images'], $attachments);
+                $data['images'] = $references;
                 foreach ($data['images'] as $reference) {
                     $imageKeys[$reference['key']] = $reference['attachment'] !== null;
                 }
 
                 $skuKey = strtolower($row['sku']);
                 $slug = $data['product']['slug'];
-                if (isset($seenIds[$data['id']]) || isset($seenSkus[$skuKey]) || isset($seenSlugs[$slug])) {
+                if ($curated) {
+                    $duplicate = isset($duplicates['id'][$data['id']]) || isset($duplicates['sku'][$skuKey]) || isset($duplicates['slug'][$slug]);
+                    [$data, $reason, $reviews] = $this->curation->classify($data, $duplicate);
+                    $data['source']['category_paths'] = $data['category_paths'];
+                    if ($reason !== null) {
+                        $this->disposition($report, $stats, $data['source'], 'excluded', $reason);
+
+                        continue;
+                    }
+                    if (array_sum($availability) === 0) {
+                        $reviews[] = 'sem_fonte_de_foto';
+                    }
+                    $data['availability'] = $availability;
+                    $data['review'] = $reviews;
+                    $data['source_measurements'] = $row['measurements'];
+                } elseif (isset($seenIds[$data['id']]) || isset($seenSkus[$skuKey]) || isset($seenSlugs[$slug])) {
                     $data['errors'][] = 'duplicidade_no_csv';
                 }
-                foreach ([...$data['flags'], ...$data['errors']] as $code) {
+                foreach ($curated ? [] : [...$data['flags'], ...$data['errors']] as $code) {
                     $this->issue($report, $stats, $data['source'], $code);
                 }
-                if ($data['errors'] !== []) {
+                if (! $curated && $data['errors'] !== []) {
                     $stats['skipped']++;
 
                     continue;
@@ -126,14 +161,14 @@ class WooCommerceImportService
                 $batch[] = $data;
 
                 if (count($batch) === $batchSize) {
-                    $this->processBatch($batch, $hasCheckpoints, $apply, $resume, $skipImages, $uploads, $report, $stats);
+                    $this->processBatch($batch, $hasCheckpoints, $apply, $resume, $skipImages, $uploads, $report, $stats, $curated ? $limit : null);
                     $stats['sql_queries'] += count($db->getQueryLog());
                     $db->flushQueryLog();
                     $batch = [];
                 }
             }
             if ($batch !== []) {
-                $this->processBatch($batch, $hasCheckpoints, $apply, $resume, $skipImages, $uploads, $report, $stats);
+                $this->processBatch($batch, $hasCheckpoints, $apply, $resume, $skipImages, $uploads, $report, $stats, $curated ? $limit : null);
             }
 
             if ($probe !== null) {
@@ -175,14 +210,16 @@ class WooCommerceImportService
         return [$pdo, $key];
     }
 
-    private function processBatch(array $batch, bool $hasCheckpoints, bool $apply, bool $resume, bool $skipImages, ?string $uploads, $report, array &$stats): void
+    private function processBatch(array $batch, bool $hasCheckpoints, bool $apply, bool $resume, bool $skipImages, ?string $uploads, $report, array &$stats, ?int $limit): void
     {
+        $curated = isset($stats['selection']);
         $ids = array_column($batch, 'id');
         $skus = array_column(array_column($batch, 'variant'), 'sku');
         $slugs = array_column(array_column($batch, 'product'), 'slug');
         $checkpoints = $hasCheckpoints ? DB::table('woocommerce_imports')->whereIn('legacy_id', $ids)->get()->keyBy('legacy_id') : collect();
         $products = $resume && ! $skipImages && $checkpoints->isNotEmpty()
-            ? Product::withTrashed()->with('images')->whereIn('id', $checkpoints->pluck('product_id')->filter())->get()->keyBy('id')
+            ? Product::withTrashed()->with($curated ? ['images', 'category'] : ['images'])
+                ->whereIn('id', $checkpoints->pluck('product_id')->filter())->get()->keyBy('id')
             : collect();
         $existingSkus = ProductVariant::withTrashed()->whereIn('sku', $skus)->pluck('sku')
             ->mapWithKeys(fn ($sku) => [strtolower($sku) => true]);
@@ -192,22 +229,57 @@ class WooCommerceImportService
         foreach ($batch as $data) {
             $source = $data['source'];
             $checkpoint = $checkpoints->get($data['id']);
+            $category = $categories->get($data['category_slug']);
+            $categoryMismatch = $category !== null && ($curated
+                ? Str::lower(Str::ascii($category->name)) !== Str::lower(Str::ascii($data['category']))
+                : strcasecmp($category->name, $data['category']) !== 0);
+            $conflict = $checkpoint === null && ($existingSkus->has(strtolower($data['variant']['sku']))
+                || $existingSlugs->has($data['product']['slug'])
+                || $category?->trashed() || $categoryMismatch);
+
+            if ($curated) {
+                if ($checkpoint !== null && (! ($checkpoint->curated ?? false) || $checkpoint->product_id === null || $checkpoint->sku !== $data['variant']['sku'])) {
+                    $this->disposition($report, $stats, $source, 'excluded', 'registro_legado_existente_fora_da_selecao');
+
+                    continue;
+                }
+                if ($conflict) {
+                    $this->disposition($report, $stats, $source, 'excluded', 'conflito_catalogo_existente');
+
+                    continue;
+                }
+                if ($data['review'] !== []) {
+                    $this->disposition($report, $stats, $source, 'review', $data['review'][0], $data['review']);
+
+                    continue;
+                }
+                if ($limit !== null && $stats['selection']['selected'] >= $limit) {
+                    $this->trackSelection($data, $stats['selection']);
+                    $stats['selection']['beyond_limit']++;
+
+                    continue;
+                }
+            }
+
             if ($checkpoint !== null) {
+                if ($curated) {
+                    $this->trackSelection($data, $stats['selection']);
+                }
                 $stats['existing']++;
                 $product = $products->get($checkpoint->product_id);
-                if ($product !== null && ! $product->trashed() && ! $product->is_active && $checkpoint->sku === $data['variant']['sku']) {
+                if ($product !== null && ! $product->trashed() && ! $product->is_active && $checkpoint->sku === $data['variant']['sku']
+                    && (! $curated || $this->canResumeCuratedImages($data, $product))) {
                     $this->processImages($data, $product, $uploads, $report, $stats);
                 } elseif ($resume && ! $skipImages) {
-                    $this->issue($report, $stats, $source, 'checkpoint_sem_produto_inativo_com_sku_original');
+                    $this->issue($report, $stats, $source, $curated
+                        ? 'checkpoint_sem_produto_inativo_sem_edicao_manual'
+                        : 'checkpoint_sem_produto_inativo_com_sku_original');
                 }
 
                 continue;
             }
 
-            $category = $categories->get($data['category_slug']);
-            if ($existingSkus->has(strtolower($data['variant']['sku']))
-                || $existingSlugs->has($data['product']['slug'])
-                || ($category !== null && ($category->trashed() || strcasecmp($category->name, $data['category']) !== 0))) {
+            if ($conflict) {
                 $stats['skipped']++;
                 $this->issue($report, $stats, $source, 'conflito_catalogo_existente');
 
@@ -216,11 +288,15 @@ class WooCommerceImportService
 
             $stats['eligible']++;
             if (! $apply) {
+                if ($curated) {
+                    $this->trackSelection($data, $stats['selection']);
+                }
+
                 continue;
             }
 
             try {
-                [$product, $category] = DB::transaction(function () use ($data, $category) {
+                [$product, $category] = DB::transaction(function () use ($data, $category, $curated) {
                     $category ??= $this->catalog->createCategory([
                         'name' => $data['category'], 'slug' => $data['category_slug'], 'is_active' => false,
                     ]);
@@ -231,11 +307,20 @@ class WooCommerceImportService
                         'product_id' => $product->id,
                         'sku' => $data['variant']['sku'],
                         'category_paths' => json_encode($data['category_paths'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        ...($curated ? [
+                            'curated' => true,
+                            'source_measurements' => json_encode((object) $data['source_measurements'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        ] : []),
                     ]);
 
                     return [$product, $category];
                 }, attempts: 3);
             } catch (UniqueConstraintViolationException) {
+                if ($curated) {
+                    $this->disposition($report, $stats, $source, 'excluded', 'conflito_catalogo_concorrente');
+
+                    continue;
+                }
                 $stats['skipped']++;
                 $this->issue($report, $stats, $source, 'conflito_catalogo_concorrente');
 
@@ -244,11 +329,121 @@ class WooCommerceImportService
 
             $categories->put($data['category_slug'], $category);
             $stats['created']++;
+            if ($curated) {
+                $this->trackSelection($data, $stats['selection']);
+            }
             if (! $skipImages) {
                 $product->setRelation('images', collect());
                 $this->processImages($data, $product, $uploads, $report, $stats);
             }
         }
+    }
+
+    private function duplicateIdentities(string $csv, array $slugs): array
+    {
+        $seen = $duplicates = [];
+        foreach ($this->export->rows($csv) as $row) {
+            if ($row === null) {
+                continue;
+            }
+            $keys = [
+                'id' => (string) (int) $row['id'],
+                'sku' => strtolower($row['sku']),
+                'slug' => $this->mapper->slug($row, $slugs[$row['id']] ?? null),
+            ];
+            foreach ($keys as $field => $key) {
+                if ($key === '' || ($field === 'id' && $key === '0')) {
+                    continue;
+                }
+                if (isset($seen[$field][$key])) {
+                    $duplicates[$field][$key] = true;
+                }
+                $seen[$field][$key] = true;
+            }
+        }
+
+        return $duplicates;
+    }
+
+    private function orderedRows(string $csv, array $attachments, bool $curated, ?string $uploads): Generator
+    {
+        // Re-read the stream to give local photos precedence without buffering the catalog.
+        $lanes = $curated && $uploads !== null ? [true, false] : [null];
+        foreach ($lanes as $requiresLocal) {
+            foreach ($this->export->rows($csv) as $record => $row) {
+                $references = $this->imageReferences($row['images'] ?? '', $attachments);
+                $availability = ['local' => 0, 'https' => 0];
+                if ($curated) {
+                    foreach ($references as $reference) {
+                        $attachment = $reference['attachment'];
+                        if ($attachment === null) {
+                            continue;
+                        }
+                        $path = $this->source->localPath($uploads, $attachment['local']);
+                        $size = $path === null ? false : @filesize($path);
+                        if ($size !== false && $size > 0 && $size <= (int) config('store.images.max_kb', 5120) * 1024) {
+                            $availability['local']++;
+                        } elseif ($path === null && $this->source->canRequest($attachment['remote'])) {
+                            $availability['https']++;
+                        }
+                    }
+                }
+
+                if ($requiresLocal === null || $requiresLocal === ($availability['local'] > 0)) {
+                    yield $record => [$row, $references, $availability];
+                }
+            }
+        }
+    }
+
+    private function disposition($report, array &$stats, array $source, string $type, string $reason, array $details = []): void
+    {
+        $stats['selection'][$type]++;
+        $byReason = &$stats['selection'][$type.'_by_reason'];
+        $byReason[$reason] = ($byReason[$reason] ?? 0) + 1;
+        $this->issue($report, $stats, [...$source, 'disposition' => $type, 'reasons' => $details ?: [$reason]], $reason);
+    }
+
+    private function trackSelection(array $data, array &$selection): void
+    {
+        $selection['selected']++;
+        $category = $data['category'];
+        $selection['by_category'][$category] = ($selection['by_category'][$category] ?? 0) + 1;
+        $price = CartService::decimalToCents($data['product']['base_price']);
+        $selection['price_min_cents'] = min($selection['price_min_cents'] ?? $price, $price);
+        $selection['price_max_cents'] = max($selection['price_max_cents'] ?? $price, $price);
+        $availability = $data['availability'];
+        $selection[$availability['local'] > 0 ? 'products_with_local_image' : 'products_with_https_image_only']++;
+        $selection['local_image_references'] += $availability['local'];
+        $selection['https_image_references'] += $availability['https'];
+        // Rounded mean of rendered WebP bytes from the v0.3.0 pilot, not a transfer or disk quota.
+        $selection['estimated_webp_bytes'] += array_sum($availability) * 280_000;
+    }
+
+    private function canResumeCuratedImages(array $data, Product $product): bool
+    {
+        $source = $data['product'];
+        if (! $product->created_at?->equalTo($product->updated_at)
+            || $product->category?->slug !== $data['category_slug']
+            || CartService::decimalToCents($product->base_price) !== CartService::decimalToCents($source['base_price'])) {
+            return false;
+        }
+        foreach (['name', 'slug', 'short_description', 'description', 'material_purity', 'is_featured'] as $attribute) {
+            if ($product->{$attribute} !== $source[$attribute]) {
+                return false;
+            }
+        }
+
+        $paths = array_column($data['images'], 'position', 'key');
+        $expected = [];
+        foreach ($paths as $key => $position) {
+            $expected[$this->images->importPath($product, $key)] = $position;
+        }
+        $first = $product->images->first();
+
+        return $product->images->every(fn ($image) => ($expected[$image->path] ?? null) === $image->sort_order
+            && $image->alt_text === $source['name']
+            && $image->is_primary === ($first?->id === $image->id));
     }
 
     private function imageReferences(string $csvField, array $attachments): array

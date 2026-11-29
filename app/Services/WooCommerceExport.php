@@ -62,6 +62,10 @@ class WooCommerceExport
                 }
                 $positions[$field] = $matches[0];
             }
+            $measurements = array_filter($header, static fn ($heading) => preg_match(
+                '/^(?:Peso|Comprimento|Largura|Altura|Weight|Length|Width|Height)(?: \((?:g|kg|lb|lbs|oz|mm|cm|m|in|yd)\))?$/iuD',
+                (string) $heading,
+            ) === 1);
             $record = 0;
             while (($line = fgetcsv($stream, null, ',', '"', '')) !== false) {
                 if ($line === [null]) {
@@ -77,6 +81,12 @@ class WooCommerceExport
                 $row = [];
                 foreach ($positions as $field => $position) {
                     $row[$field] = $line[$position];
+                }
+                $row['measurements'] = [];
+                foreach ($measurements as $position => $heading) {
+                    if (trim($line[$position]) !== '') {
+                        $row['measurements'][$heading] = $line[$position];
+                    }
                 }
                 yield $record => $row;
             }

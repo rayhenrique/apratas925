@@ -136,7 +136,8 @@ class AdminHelpService
                     'Marque "Produto ativo" quando desejar disponibilizar a peça no catálogo e marque "Exibir em destaque na Home" para incluí-la na seleção principal da página inicial.',
                     'Após salvar o cadastro inicial, o painel abrirá automaticamente a tela completa de edição para envio das fotografias e criação das variações/numerações.',
                     'Para revisar peças trazidas do WooCommerce, filtre os Produtos por inativos. Confira o cadastro e a galeria, compare o saldo da variação com o estoque real e confirme o material e o preço por unidade.',
-                    'Use o relatório privado da importação para localizar peças que exigem revisão. Após conferir o cadastro, ative a categoria, a variação e o produto. Abra a vitrine para verificar a disponibilidade da peça.',
+                    'Use o relatório privado para localizar itens que precisam de revisão. A loja vende apenas joias em Prata 925 com preço fixo por unidade.',
+                    'Para publicar várias joias, ative as categorias revisadas e abra Produtos > Publicação em lote. Marque as peças da página, confirme a revisão e selecione Publicar joias selecionadas. Confira o resultado e trate as pendências antes de repetir.',
                 ],
                 'attention' => 'Para que uma cliente consiga adicionar a joia à sacola, o produto precisa estar ativo, em uma categoria ativa e possuir ao menos uma variação ativa com estoque maior que zero.',
             ],
@@ -279,8 +280,8 @@ class AdminHelpService
                 'description' => 'Dúvidas rápidas sobre publicação de produtos, vitrine da Home e fotos.',
                 'items' => [
                     [
-                        'question' => 'Onde encontro os produtos importados do WooCommerce?',
-                        'answer' => 'Abra Produtos e filtre por inativos. Antes de publicar, confira as fotos, o material, o preço por unidade e a quantidade da variação. Consulte o relatório privado para localizar as peças que precisam de atenção.',
+                        'question' => 'Como publico várias joias importadas de uma vez?',
+                        'answer' => 'Abra Produtos > Publicação em lote. Confira categoria, foto principal, Prata 925, preço por unidade e estoque. Marque as joias revisadas e confirme. O painel informa quais peças ficaram pendentes.',
                         'module_label' => 'Revisar Produtos',
                         'module_route' => 'admin.products.index',
                         'manual_chapter_id' => 'produtos',

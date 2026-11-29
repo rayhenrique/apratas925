@@ -29,7 +29,7 @@ class WooCommerceProductData
         ))));
         $category = $paths[0] ?? '';
         $categorySlug = Str::slug($category);
-        $slug = Str::slug(rawurldecode($legacySlug ?: $name));
+        $slug = $this->slug($row, $legacySlug);
 
         $price = str_replace(',', '.', trim($row['price']));
         $validPrice = preg_match('/^\d{1,8}(?:\.\d{1,2})?$/D', $price);
@@ -118,6 +118,11 @@ class WooCommerceProductData
             'flags' => $flags,
             'errors' => $errors,
         ];
+    }
+
+    public function slug(array $row, ?string $legacySlug): string
+    {
+        return Str::slug(rawurldecode($legacySlug ?: $this->plainText($row['name'])));
     }
 
     private function plainText(string $html): string

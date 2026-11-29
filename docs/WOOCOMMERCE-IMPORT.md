@@ -1,66 +1,82 @@
-# Importação do catálogo WooCommerce
+# Seleção e publicação do catálogo WooCommerce
 
-A rotina prepara o catálogo antigo para revisão no painel. Trabalhe com um CSV de produtos WooCommerce em UTF-8 e a exportação XML do WordPress da mesma loja. Se houver uma cópia de `wp-content/uploads`, mantenha sua estrutura de pastas. A importação fica restrita a produtos simples.
+A loja vende exclusivamente joias em Prata 925 com preço fixo por unidade. Use o CSV de produtos simples WooCommerce em UTF-8 e o XML do WordPress da mesma loja. Se houver cópia de `wp-content/uploads`, mantenha a estrutura de pastas.
+
+## Implantação direta da v0.2.0 para a v0.3.1
+
+A v0.2.0 foi implantada pelo proprietário. Siga as verificações e o backup com restauração testada do [guia de deploy](../DEPLOY.md). Entre como o usuário exclusivo do site, preserve o `.env` e a `APP_KEY` e confira `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Na raiz da aplicação, execute os comandos em ordem. Interrompa a atualização em caso de erro.
+
+```bash
+git status --short
+git fetch --tags origin
+git cat-file -t v0.3.1
+/usr/bin/php8.4 artisan down
+git switch --detach v0.3.1
+/usr/bin/php8.4 "$(command -v composer)" install --no-dev --optimize-autoloader --no-interaction
+npm ci
+npm run build
+/usr/bin/php8.4 artisan migrate --force
+/usr/bin/php8.4 artisan config:cache
+/usr/bin/php8.4 artisan route:cache
+/usr/bin/php8.4 artisan view:cache
+/usr/bin/php8.4 artisan up
+```
+
+A saída de `git status --short` deve estar vazia e o tipo da tag deve ser `tag`. As duas migrations de importação são aplicadas diretamente nesse processo.
 
 ## Transferência privada
 
-Na atualização manual, siga o [guia de deploy](../DEPLOY.md). Depois de conferir o acesso do usuário exclusivo do site, crie uma área privada fora de `public`, permita acesso apenas ao proprietário dessa conta e transfira os arquivos por SSH. Os nomes abaixo são exemplos.
+Mantenha os arquivos fora de `public` e do Git. Substitua os nomes de exemplo antes de executar a partir da máquina que tem os backups.
 
 ```bash
 ssh USUARIO_DO_SITE@VPS 'umask 077 && mkdir -p ~/woocommerce-private && chmod 700 ~/woocommerce-private'
 scp produtos.csv wordpress.xml USUARIO_DO_SITE@VPS:woocommerce-private/
-# Quando houver uma cópia local das fotos:
+# Somente quando houver uma cópia local das fotos:
 scp -r uploads USUARIO_DO_SITE@VPS:woocommerce-private/
 ```
 
-Mantenha os backups estáveis durante a operação. Guarde exportações, relatórios e fotos fora do Git e fora das pastas públicas. Apenas as imagens tratadas ficam no diretório persistente já usado pela loja, `storage/app/public/products`, servido via `public/storage`.
+## Simulação e piloto no Windows
 
-## Simulação e piloto local
-
-No PowerShell, selecione o PHP do WampServer e aponte para a área privada local.
+Use o banco `apratas925_testing` e o armazenamento de fotos de uma cópia descartável da aplicação.
 
 ```powershell
 $env:Path = "C:\wamp64\bin\php\php8.4.15;$env:Path"
-$fontes = @('--env=testing', '--csv=C:/Backups/privado/produtos.csv', '--xml=C:/Backups/privado/wordpress.xml')
+$fontes = @('--env=testing', '--csv=C:/Backups/privado/produtos.csv', '--xml=C:/Backups/privado/wordpress.xml', '--curated')
 php artisan migrate --env=testing
 php artisan catalog:import-woocommerce @fontes --dry-run
-php artisan catalog:import-woocommerce @fontes --probe-images=10
-php artisan catalog:import-woocommerce @fontes --apply --limit=10
-php artisan catalog:import-woocommerce @fontes --apply --limit=10 --resume
+php artisan catalog:import-woocommerce @fontes --apply --limit=20
+php artisan catalog:import-woocommerce @fontes --apply --limit=20 --resume
 ```
 
-Acrescente `--uploads=C:/Backups/privado/uploads` quando houver cópia local. Confirme que o ambiente usa `apratas925_testing`. Para homologar imagens, use uma cópia local descartável da aplicação com seu próprio `storage/app/public`, link `public/storage` e ambiente de testes. A suíte pode reconstruir o banco de testes, então execute-a antes do piloto se quiser inspecionar os itens pelo navegador.
+Quando disponível, acrescente `--uploads=C:/Backups/privado/uploads` em todas as execuções. Em `--curated`, `--limit` conta itens selecionados, incluindo os já importados nessa modalidade. A simulação confere fontes de fotos pelos arquivos locais e pelos anexos do XML, sem consultar servidores remotos. O piloto confere o conteúdo real.
 
-A simulação é o modo padrão. Ela só consulta o catálogo e grava um relatório privado. A opção separada `--probe-images` faz requisições HEAD a até 20 originais distintos da amostra, sem baixar o corpo. Resultados positivos indicam HTTP 200, tipo declarado conhecido e tamanho aceitável quando informado. O piloto é quem valida o conteúdo real. Em erro de confiança TLS, verifique a instalação de certificados do sistema ou o `curl.cainfo` do PHP.
+## Seleção completa em produção
 
-## Importação completa e retomada
-
-Faça backup do banco e dos arquivos persistentes. Na raiz da aplicação, use o PHP 8.4 e confira o relatório da simulação antes de confirmar a gravação. Estes comandos são para o proprietário executar durante a operação manual.
+Faça a simulação, leia o relatório e mantenha os backups estáveis durante a importação. Os comandos usam Bash na raiz da aplicação. Se houver cópia privada dos uploads, acrescente `--uploads="$HOME/woocommerce-private/uploads"` ao array `wc_fontes` antes das três execuções.
 
 ```bash
-/usr/bin/php8.4 artisan catalog:import-woocommerce \
-  --csv="$HOME/woocommerce-private/produtos.csv" --xml="$HOME/woocommerce-private/wordpress.xml" --dry-run
-
-/usr/bin/php8.4 artisan catalog:import-woocommerce \
-  --csv="$HOME/woocommerce-private/produtos.csv" --xml="$HOME/woocommerce-private/wordpress.xml" \
-  --uploads="$HOME/woocommerce-private/uploads" --apply --batch-size=50
-
-/usr/bin/php8.4 artisan catalog:import-woocommerce \
-  --csv="$HOME/woocommerce-private/produtos.csv" --xml="$HOME/woocommerce-private/wordpress.xml" \
-  --uploads="$HOME/woocommerce-private/uploads" --apply --resume
+wc_fontes=(
+  --curated
+  --csv="$HOME/woocommerce-private/produtos.csv"
+  --xml="$HOME/woocommerce-private/wordpress.xml"
+)
+/usr/bin/php8.4 artisan catalog:import-woocommerce "${wc_fontes[@]}" --dry-run
+/usr/bin/php8.4 artisan catalog:import-woocommerce "${wc_fontes[@]}" --apply --batch-size=50
+/usr/bin/php8.4 artisan catalog:import-woocommerce "${wc_fontes[@]}" --apply --resume
 ```
 
-Remova `--uploads` quando não houver uma cópia local. `--apply` em produção exige confirmação interativa. A opção `--skip-images` permite preparar só os cadastros. Quando as fotos estiverem disponíveis, rode `--apply --resume` com as mesmas fontes e sem essa opção. `--limit` limita os primeiros registros lidos, incluindo os ignorados. Remova o limite ao retomar o catálogo inteiro. O tamanho do lote padrão é 50 e pode ir de 1 a 500.
+A gravação em produção exige confirmação interativa. Ao retomar, mantenha `--curated` e as mesmas fontes. O comando tenta fotos pendentes de produtos compatíveis ainda inativos. Cadastros preexistentes, inclusive os criados no modo anterior, são preservados. Conclua a retomada antes de editar as galerias. `--skip-images` prepara apenas os cadastros, mantendo a necessidade de foto principal antes de publicar.
 
-Os checkpoints são gravados por produto na mesma transação do cadastro. O comando verifica o identificador legado, o SKU e o slug, inclusive cadastros na lixeira. A retomada percorre novamente o CSV, mantém cadastros existentes e tenta preencher somente fotos pendentes dos produtos importados que ainda estão inativos. Uma falha de foto aparece no relatório e devolve código de saída diferente de zero. Prefira recuperar as fotos antes de fazer alterações manuais na galeria.
+O catálogo selecionado conserva o preço regular, o saldo informado, o SKU, a identificação legada, as medidas descritas e a classificação original no registro privado. A consolidação usa Anéis, Brincos, Correntes, Pulseiras, Pingentes, Conjuntos, Berloques, Tornozeleiras, Colares e Gargantilhas. Coletâneas mistas exigem evidência do tipo no nome. A seleção exclui comercialização por peso, preço por grama ou tabela vigente, material incompatível ou sem evidência de Prata 925, dados inválidos, preço ou saldo zero, duplicidades e conflitos. Peso descritivo permanece na descrição.
 
-A rotina procura o caminho relativo do anexo na cópia local e, na sua ausência, tenta o original HTTPS de `assets.rediredi.com` registrado no XML. Cada foto é tratada individualmente. O limite de entrada é 5 MB, além dos limites de dimensão e memória do painel. Fotos aceitas viram WebP, com ordem da galeria preservada. Para formatos que exigem conversão ou arquivos que excedem o limite, prepare uma cópia adequada no diretório de uploads e retome.
+O relatório em `storage/app/private/woocommerce-import` conta cada registro como selecionado, excluído ou separado para revisão. Mostra o motivo principal, distribuição, faixa de preços e fontes de fotos. Revise estoque a partir de 1.000 unidades, preço abaixo de R$ 10 ou a partir de R$ 1.000, promoção legada, categoria ambígua e falta de fonte de foto. A estimativa usa 280 kB por referência com fonte, arredondados a partir do piloto anterior. Tipo, conteúdo, dimensões e tamanho reais são validados no processamento. Um original acima de 5 MB pode ser substituído por uma cópia adequada em uploads. As fotos aprovadas ficam em WebP no armazenamento persistente.
 
-## Revisão e publicação pelo painel
+## Publicação administrativa
 
-O relatório JSONL fica em `storage/app/private/woocommerce-import`. Cada ocorrência traz número do registro CSV, identificação legada e SKU quando disponíveis. Uma foto é identificada pela posição na galeria, começando em zero. A linha final registra totais, tempo, pico de memória PHP, consultas e bytes de imagem gravados. Restrinja o acesso a essa pasta e preserve os relatórios da operação em local privado.
+1. Em **Categorias**, ative as coleções revisadas.
+2. Em **Produtos**, abra **Publicação em lote**. Revise preço fixo por unidade, material, variação, saldo e fotos.
+3. Marque as joias da página, assinale **Revisei as joias marcadas e confirmo a publicação** e clique em **Publicar joias selecionadas**.
+4. Confira o resultado e corrija as pendências. O painel ativa o produto e sua variação original se a categoria estiver ativa, o material for Prata 925, o preço e o saldo forem positivos, a única variação corresponder ao SKU original e a imagem principal estiver disponível. Peças com alterações na composição das variações exigem revisão individual.
+5. Confira as joias publicadas na vitrine. Mantenha relatórios, backups e fotos originais na área privada.
 
-- Em **Produtos**, filtre por inativos e revise o cadastro, o destaque e a galeria. A categoria principal é a primeira da origem, com o caminho hierárquico no nome. As demais classificações ficam preservadas no registro privado de importação.
-- Confira as ocorrências de preço abaixo de R$ 10 ou a partir de R$ 1.000, estoque a partir de mil unidades, promoções legadas, possíveis vendas por peso e material. Corrija na origem os preços sem precisão válida e os estoques ausentes antes de tentar importar os registros pulados. A rotina usa o preço regular e mantém as promoções para revisão.
-- Confirme a Prata 925 e o preço final por unidade antes de ativar. Peças vendidas por peso ou com material incompatível devem permanecer inativas enquanto a revisão estiver pendente. Confira saldo e medida da variação padrão.
-- Ative a categoria, a variação e o produto revisado. Abra a vitrine para conferir busca, filtros, galeria e disponibilidade. A publicação é individual no painel.
+Use `--curated` no fluxo comercial. A sondagem legada `--probe-images` roda separadamente.

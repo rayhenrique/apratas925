@@ -163,7 +163,8 @@ class AdminCatalogService
             ->withCount('variants')
             ->withSum('variants as total_stock', 'stock_quantity');
 
-        $trashed = $filters['trashed'] ?? 'without';
+        $curated = ($filters['curated'] ?? null) === '1';
+        $trashed = $curated ? 'without' : ($filters['trashed'] ?? 'without');
         if ($trashed === 'only') {
             $query->onlyTrashed();
         } elseif ($trashed === 'with') {
@@ -184,7 +185,11 @@ class AdminCatalogService
             $query->where('category_id', (int) $filters['category_id']);
         }
 
-        $status = $filters['status'] ?? '';
+        if ($curated) {
+            $query->whereExists(fn ($checkpoint) => $checkpoint->select('product_id')
+                ->from('woocommerce_imports')->where('curated', true)->whereColumn('product_id', 'products.id'));
+        }
+        $status = $curated ? 'inactive' : ($filters['status'] ?? '');
         if ($status === 'active') {
             $query->where('is_active', true);
         } elseif ($status === 'inactive') {

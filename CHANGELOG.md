@@ -7,6 +7,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [v0.3.1] - 2026-11-29
+
+### Adicionado
+
+- Modo `--curated` no importador WooCommerce, com seleção comercial antes de gravar cadastros, conferência de duplicidades em todo o CSV, consolidação de categorias e prioridade para fontes locais de fotos.
+- Relatório privado com resultado por registro, distribuição por categoria, faixa de preços, fontes de fotos e estimativa de armazenamento.
+- Publicação administrativa em lote com confirmação, Policy e verificação de categoria, material, preço, variação, saldo e imagem principal no momento da ativação. Cadastros selecionados ficam inativos até a revisão.
+
 ## [v0.3.0] - 2026-11-29
 
 ### Adicionado
