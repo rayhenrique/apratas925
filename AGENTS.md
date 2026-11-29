@@ -31,3 +31,15 @@
 - As skills instaladas no workspace (`emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `review-animations`, `mobile-native`, `break-ui`) servem como referência seletiva para refinamento de UI, motion, ergonomia mobile e stress tests visuais nas etapas de frontend (Fase 5+).
 - Use-as apenas quando relevantes à tarefa: `emil-design-eng` (polimento de componentes), `animate`/`choreograph`/`animation-performance`/`review-animations` (motion e auditoria de animações), `mobile-native` (toque, viewport e comportamento mobile), `break-ui` (dados extremos e overflow).
 - **Precedência obrigatória:** `AGENTS.md`, `docs/LANDING-PAGE-SPEC.md`, `docs/IMPLEMENTATION-PROMPT.md`, `docs/DESIGN-SYSTEM.md` e `docs/ARCHITECTURE-DECISIONS.md` sempre prevalecem sobre recomendações externas. Nunca introduza React, Vue, Framer Motion ou bibliotecas externas de UI; preserve estritamente Laravel SSR + Blade + Tailwind CSS v4 + Alpine.js (somente estado de UI) + GSAP (ScrollTrigger).
+
+## Regras Permanentes de Versionamento e Publicação
+- Toda publicação oficial deve possuir uma versão **SemVer** válida e uma **tag Git anotada** correspondente (ex.: `v0.2.0`).
+- Atualize obrigatoriamente `resources/releases.json` e `CHANGELOG.md` antes de qualquer nova publicação/tag.
+- Em `resources/releases.json`, descreva sempre **benefícios operacionais práticos em `pt-BR`** voltados ao proprietário da loja e usuários comuns do painel.
+- **Proibido jargão técnico nas novidades administrativas (`resources/releases.json`):** nunca utilize termos como *refatoração*, *migrations*, *controllers*, *commits*, *hashes*, *queries*, *middlewares* ou nomes de bibliotecas/frameworks; detalhes técnicos pertencem exclusivamente ao `CHANGELOG.md`.
+- Defina `show_modal: true` somente quando a versão trouxer melhorias visíveis ou relevantes para a rotina do administrador; alterações exclusivamente internas devem usar `show_modal: false`.
+- **Não crie nova versão nem modal a cada commit:** agrupe entregas coesas em releases planejadas.
+- Mantenha a Central de Ajuda (`/ajuda` e `/admin/ajuda`) e o Manual do Sistema (`/admin/manual`) sincronizados sempre que funcionalidades forem criadas ou alteradas.
+- Atualize `DEPLOY.md` sempre que houver novos passos operacionais, variáveis de ambiente ou requisitos de infraestrutura.
+- **Nunca publique releases sem validação automatizada completa** (`php artisan test` em `apratas925_testing`, Pint, `npm run build` e auditorias).
+- **Nunca exponha número de versão, histórico de releases ou modal de atualizações aos clientes finais** (nem no HTML, nem no bundle JavaScript público `resources/js/app.js`, nem em rotas públicas da loja).

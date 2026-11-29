@@ -37,6 +37,8 @@ return [
         'low_stock_threshold' => max(1, (int) env('STORE_LOW_STOCK_THRESHOLD', 3)),
     ],
 
+    'releases_path' => resource_path('releases.json'),
+
     'images' => [
         'disk' => 'public',
         'max_kb' => 5120,

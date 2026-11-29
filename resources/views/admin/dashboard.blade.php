@@ -180,4 +180,13 @@
             @endif
         </x-admin.table-card>
     </div>
+
+    @if (! empty($pendingReleaseModal['release']))
+        <x-admin.release-modal
+            :release="$pendingReleaseModal['release']"
+            :missed-count="$pendingReleaseModal['missed_count'] ?? 0"
+            :require-acknowledge="true"
+            :auto-open="true"
+        />
+    @endif
 @endsection

@@ -1,0 +1,31 @@
+{
+    "current_version": "v0.2.0",
+    "releases": [
+        {
+            "version": "v0.2.0",
+            "release_date": "2026-11-29",
+            "title": "Central de Ajuda, Manual do Painel e Histórico de Atualizações",
+            "summary": "Nova área de suporte para orientar suas clientes na hora da compra e apoiar a rotina diária de gestão da loja no painel administrativo.",
+            "highlights": [
+                "Central de Ajuda na loja com respostas rápidas sobre numerações, sacola, frete grátis, finalização pelo WhatsApp, rastreamento de pedidos e cuidados com a Prata 925.",
+                "Manual completo dentro do painel administrativo explicando passo a passo o cadastro de coleções, fotos, variações, controle de estoque e acompanhamento de vendas.",
+                "Central de Ajuda administrativa com busca por assunto e atalhos diretos para cada área de trabalho do painel.",
+                "Histórico de versões e aviso de novidades no painel para acompanhar com clareza o que evoluiu a cada atualização da loja."
+            ],
+            "show_modal": true
+        },
+        {
+            "version": "v0.1.0-mvp-local",
+            "release_date": "2026-11-29",
+            "title": "Primeira Versão da Loja A. Pratas 925 e Painel de Gestão",
+            "summary": "Estrutura inicial completa para apresentação do acervo em Prata 925, atendimento comercial assistido pelo WhatsApp e controle diário de estoque e pedidos.",
+            "highlights": [
+                "Vitrine minimalista adaptada para celular e computador com busca rápida, filtros por coleção e ordenação por preço.",
+                "Página da joia com galeria de fotos, escolha de aro ou medida com disponibilidade em tempo real e frete grátis nacional.",
+                "Sacola de compras e fechamento de pedido pelo WhatsApp com reserva imediata das peças e link individual de acompanhamento para a cliente.",
+                "Painel administrativo com visão geral de vendas, alertas de estoque baixo, gestão de fotos, entradas e saídas de estoque e registro de código de rastreio."
+            ],
+            "show_modal": true
+        }
+    ]
+}

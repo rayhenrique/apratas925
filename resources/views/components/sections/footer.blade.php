@@ -64,6 +64,14 @@
                 <ul class="mt-3 space-y-0.5">
                     <li>
                         <a
+                            href="{{ route('help.index') }}"
+                            class="inline-flex min-h-[44px] items-center text-sm text-graphite transition-colors duration-200 hover:text-ink"
+                        >
+                            Central de Ajuda
+                        </a>
+                    </li>
+                    <li>
+                        <a
                             href="{{ route('cart.index') }}"
                             class="inline-flex min-h-[44px] items-center text-sm text-graphite transition-colors duration-200 hover:text-ink"
                         >

@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>@yield('title', 'Administração — A. Pratas 925')</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/admin.js'])
 </head>
 @php
     $navItems = [
@@ -49,11 +49,32 @@
             'icon' => 'sliders',
         ],
     ];
-    $activeNav = collect($navItems)->firstWhere('active', true);
+
+    $supportNavItems = [
+        [
+            'label' => 'Central de Ajuda',
+            'href' => route('admin.help.index'),
+            'active' => request()->routeIs('admin.help.*'),
+        ],
+        [
+            'label' => 'Manual do Sistema',
+            'href' => route('admin.manual.index'),
+            'active' => request()->routeIs('admin.manual.*'),
+        ],
+        [
+            'label' => 'Histórico de Versões',
+            'href' => route('admin.releases.index'),
+            'active' => request()->routeIs('admin.releases.*'),
+        ],
+    ];
+
+    $activeNav = collect(array_merge($navItems, $supportNavItems))->firstWhere('active', true);
+    $displayedVersion = $currentAppVersion ?? 'v0.2.0';
 @endphp
 <body
     x-data="adminUi"
-    @keydown.escape.window="closeAll()"
+    @keydown.escape.window="closeAll({ fromEscape: true })"
+    @admin-release-modal-opening.window="closeAll({ restoreFocus: false })"
     :class="hasOverlayOpen ? 'overflow-hidden' : ''"
     class="min-h-dvh bg-alabaster text-ink antialiased"
 >
@@ -74,17 +95,37 @@
                 </a>
             </div>
 
-            <nav aria-label="Navegação administrativa" class="space-y-1 px-3 py-5">
-                @foreach ($navItems as $item)
-                    <a
-                        href="{{ $item['href'] }}"
-                        @if ($item['active']) aria-current="page" @endif
-                        class="flex min-h-[44px] items-center gap-3 rounded-[4px] px-3.5 text-sm transition-colors duration-150 {{ $item['active'] ? 'bg-surface/12 font-medium text-surface' : 'text-silver hover:bg-surface/8 hover:text-surface' }}"
-                    >
-                        <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $item['active'] ? 'bg-surface' : 'bg-surface/25' }}" aria-hidden="true"></span>
-                        <span class="truncate">{{ $item['label'] }}</span>
-                    </a>
-                @endforeach
+            <nav aria-label="Navegação administrativa" class="space-y-5 overflow-y-auto px-3 py-5">
+                <div class="space-y-1">
+                    @foreach ($navItems as $item)
+                        <a
+                            href="{{ $item['href'] }}"
+                            @if ($item['active']) aria-current="page" @endif
+                            class="flex min-h-[44px] items-center gap-3 rounded-[4px] px-3.5 text-sm transition-colors duration-150 {{ $item['active'] ? 'bg-surface/12 font-medium text-surface' : 'text-silver hover:bg-surface/8 hover:text-surface' }}"
+                        >
+                            <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $item['active'] ? 'bg-surface' : 'bg-surface/25' }}" aria-hidden="true"></span>
+                            <span class="truncate">{{ $item['label'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+
+                <div class="border-t border-surface/10 pt-4">
+                    <p class="mb-2 px-3.5 text-[10px] font-medium uppercase tracking-[0.2em] text-silver/70">
+                        Suporte
+                    </p>
+                    <div class="space-y-1">
+                        @foreach ($supportNavItems as $item)
+                            <a
+                                href="{{ $item['href'] }}"
+                                @if ($item['active']) aria-current="page" @endif
+                                class="flex min-h-[44px] items-center gap-3 rounded-[4px] px-3.5 text-sm transition-colors duration-150 {{ $item['active'] ? 'bg-surface/12 font-medium text-surface' : 'text-silver hover:bg-surface/8 hover:text-surface' }}"
+                            >
+                                <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $item['active'] ? 'bg-surface' : 'bg-surface/25' }}" aria-hidden="true"></span>
+                                <span class="truncate">{{ $item['label'] }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
             </nav>
         </div>
 
@@ -109,6 +150,15 @@
                     Sair da conta
                 </button>
             </form>
+
+            <div class="pt-1 text-center">
+                <a
+                    href="{{ route('admin.releases.index') }}"
+                    class="inline-flex min-h-[28px] items-center font-mono text-[11px] text-silver/65 transition-colors hover:text-surface"
+                >
+                    Versão {{ $displayedVersion }}
+                </a>
+            </div>
         </div>
     </aside>
 
@@ -160,18 +210,39 @@
                     </button>
                 </div>
 
-                <nav aria-label="Navegação administrativa mobile" class="space-y-1 overflow-y-auto px-3 py-4">
-                    @foreach ($navItems as $item)
-                        <a
-                            href="{{ $item['href'] }}"
-                            @click="closeSidebar()"
-                            @if ($item['active']) aria-current="page" @endif
-                            class="flex min-h-[44px] items-center gap-3 rounded-[4px] px-3.5 text-sm {{ $item['active'] ? 'bg-surface/12 font-medium text-surface' : 'text-silver hover:bg-surface/8 hover:text-surface' }}"
-                        >
-                            <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $item['active'] ? 'bg-surface' : 'bg-surface/25' }}" aria-hidden="true"></span>
-                            <span>{{ $item['label'] }}</span>
-                        </a>
-                    @endforeach
+                <nav aria-label="Navegação administrativa mobile" class="space-y-4 overflow-y-auto px-3 py-4">
+                    <div class="space-y-1">
+                        @foreach ($navItems as $item)
+                            <a
+                                href="{{ $item['href'] }}"
+                                @click="closeSidebar()"
+                                @if ($item['active']) aria-current="page" @endif
+                                class="flex min-h-[44px] items-center gap-3 rounded-[4px] px-3.5 text-sm {{ $item['active'] ? 'bg-surface/12 font-medium text-surface' : 'text-silver hover:bg-surface/8 hover:text-surface' }}"
+                            >
+                                <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $item['active'] ? 'bg-surface' : 'bg-surface/25' }}" aria-hidden="true"></span>
+                                <span>{{ $item['label'] }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+
+                    <div class="border-t border-surface/10 pt-3">
+                        <p class="mb-1.5 px-3.5 text-[10px] font-medium uppercase tracking-[0.2em] text-silver/70">
+                            Suporte
+                        </p>
+                        <div class="space-y-1">
+                            @foreach ($supportNavItems as $item)
+                                <a
+                                    href="{{ $item['href'] }}"
+                                    @click="closeSidebar()"
+                                    @if ($item['active']) aria-current="page" @endif
+                                    class="flex min-h-[44px] items-center gap-3 rounded-[4px] px-3.5 text-sm {{ $item['active'] ? 'bg-surface/12 font-medium text-surface' : 'text-silver hover:bg-surface/8 hover:text-surface' }}"
+                                >
+                                    <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $item['active'] ? 'bg-surface' : 'bg-surface/25' }}" aria-hidden="true"></span>
+                                    <span>{{ $item['label'] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
                 </nav>
             </div>
 
@@ -191,6 +262,14 @@
                         Sair da conta
                     </button>
                 </form>
+                <div class="pt-1 text-center">
+                    <a
+                        href="{{ route('admin.releases.index') }}"
+                        class="inline-flex min-h-[28px] items-center font-mono text-[11px] text-silver/65 hover:text-surface"
+                    >
+                        Versão {{ $displayedVersion }}
+                    </a>
+                </div>
             </div>
         </aside>
     </div>
@@ -252,7 +331,7 @@
             <noscript>
                 <nav aria-label="Navegação administrativa sem JavaScript" class="border-t border-divider bg-ink px-4 py-2 text-surface lg:hidden">
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs uppercase tracking-[0.12em]">
-                        @foreach ($navItems as $item)
+                        @foreach (array_merge($navItems, $supportNavItems) as $item)
                             <a href="{{ $item['href'] }}" class="py-1 {{ $item['active'] ? 'font-medium text-surface underline' : 'text-silver' }}">
                                 {{ $item['label'] }}
                             </a>

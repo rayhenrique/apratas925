@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto:** **MVP Local Homologado (`v0.1.0-mvp-local` — Fases 1 a 6 concluídas no escopo local)**. Inclui Design System editorial mobile-first, Home editorial, catálogo/detalhe de produto, sacola, checkout assistido via WhatsApp, acompanhamento visitante por token, área do cliente, Painel Administrativo completo, auditorias de segurança/performance (`docs/BACKEND-AUDIT.md`, `docs/FRONTEND-AUDIT.md`) e prontidão/checklist de implantação (`docs/RELEASE-READINESS.md`, `docs/DEPLOYMENT-CHECKLIST.md`). Permanecem pendentes para a **etapa futura de VPS**: integração **Mercado Pago** (`CHECKOUT_MERCADO_PAGO_ENABLED=false`), envio de e-mails via **SMTP real** (`MAIL_MAILER=log` localmente), homologação em aparelhos físicos/WebViews nativas e publicação das fotografias comerciais definitivas.
+> **Estado atual do projeto:** **Versão `v0.2.0` concluída localmente (Fases 1–7)**. Inclui o MVP local homologado (`v0.1.0-mvp-local`), Central de Ajuda pública (`/ajuda`), Central de Ajuda administrativa (`/admin/ajuda`), Manual do Sistema (`/admin/manual`), Controle de Versões SemVer com modal administrativo de novidades (`/admin/versoes`), comando `php artisan app:create-admin` e guia operacional único de implantação em [`DEPLOY.md`](DEPLOY.md). Permanecem como próximas etapas na VPS: **Fase 8** (Deploy manual pelo proprietário), **Fase 9** (Mercado Pago na VPS — `CHECKOUT_MERCADO_PAGO_ENABLED=false` localmente) e **Fase 10** (Homologação física em Android/iOS, WebViews Instagram/WhatsApp, fotos definitivas e lançamento).
 
 ---
 
@@ -95,14 +95,25 @@ Acesse no navegador: `http://127.0.0.1:8000`
 
 ---
 
-## Rotas de Catálogo, Carrinho, Checkout, Autenticação e Admin (Fases 3 a 4D)
+## Rotas Principais da Aplicação
 
-- **Catálogo, SEO e Carrinho:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/sitemap.xml`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
+- **Loja, Ajuda, SEO e Sacola:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/ajuda` (`?q=&assunto=`), `/sitemap.xml`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
 - **Checkout e Acompanhamento Visitante:** `/checkout` (`GET`/`POST`), `/pedidos/acompanhar/{token}` (`GET`, token de 256 bits válido por `ORDER_GUEST_TOKEN_TTL_DAYS=30`)
 - **Públicas (`guest`):** `/login`, `/cadastro`, `/esqueci-minha-senha`, `/redefinir-senha/{token}`
 - **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)
-- **Administrativas (`auth` + `admin`):** `/admin`, `/admin/categorias`, `/admin/produtos`, `/admin/variacoes`, `/admin/pedidos`, `/admin/configuracoes` (`EnsureUserIsAdmin` + Policies)
-- **Recuperação de senha local:** os links de redefinição são registrados em `storage/logs/laravel.log` (`MAIL_MAILER=log`); envio via SMTP real será configurado na etapa de VPS.
+- **Administrativas (`auth` + `admin`):** `/admin`, `/admin/categorias`, `/admin/produtos`, `/admin/variacoes`, `/admin/pedidos`, `/admin/configuracoes`, `/admin/ajuda`, `/admin/manual`, `/admin/versoes` (`EnsureUserIsAdmin` + Policies)
+- **Provisionamento CLI de Administrador (Compatível com Produção):** `php artisan app:create-admin` (interativo e seguro; `AdminUserSeeder` permanece restrito a ambientes não produtivos).
+- **Recuperação de senha local:** os links de redefinição são registrados em `storage/logs/laravel.log` (`MAIL_MAILER=log`); envio via SMTP real é configurado no deploy conforme [`DEPLOY.md`](DEPLOY.md).
+
+---
+
+## Roadmap Resumido
+
+- **[x] Fases 1–6:** MVP local homologado (`v0.1.0-mvp-local`).
+- **[x] Fase 7:** Central de Ajuda, Manual do Sistema, Controle de Versões (`v0.2.0`) e [`DEPLOY.md`](DEPLOY.md).
+- **[ ] Fase 8:** Deploy manual pelo proprietário na Hostinger VPS + CloudPanel ([`DEPLOY.md`](DEPLOY.md)).
+- **[ ] Fase 9:** Integração Mercado Pago na VPS (PIX e Cartão em Sandbox -> Produção).
+- **[ ] Fase 10:** Homologação física (Android/iOS e WebViews Instagram/WhatsApp), acervo fotográfico definitivo e lançamento.
 
 ---
 
@@ -120,29 +131,23 @@ php artisan orders:expire-reservations
 php artisan schedule:work
 ```
 
-### Cron futuro na VPS (Linux)
+### Implantação e Operação em Produção (VPS)
 
-Adicione no `crontab` do usuário da aplicação na VPS:
-
-```cron
-* * * * * cd /var/www/apratas925 && php artisan schedule:run >> /dev/null 2>&1
-```
-
-### Segurança de Proxy e Access Logs na Futura VPS
-
-Antes de expor a aplicação na VPS, aplique obrigatoriamente as configurações documentadas na seção 3 de [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md):
-- **Sanitização de Access Logs (Nginx):** mascarar `/pedidos/acompanhar/<token>` e `/redefinir-senha/<token>` via `map $request_uri $sanitized_request_uri` para nunca registrar tokens em disco.
-- **Proxy Reverso (`TrustProxies`):** confiar exclusivamente nos IPs internos do proxy (`127.0.0.1`, `::1`), nunca usando `*` aberto à internet.
+Todas as instruções de primeira implantação, agendamento do `schedule:run` no CloudPanel, sanitização de logs no Nginx, `TrustProxies`, backup com teste de restauração, atualização por tags Git e rollback estão consolidadas no guia único **[`DEPLOY.md`](DEPLOY.md)** (junto ao modelo **[`.env.production.example`](.env.production.example)**).
 
 ---
 
 ## Documentação do Projeto
 
-- [`AGENTS.md`](AGENTS.md) — Regras obrigatórias de arquitetura e segurança
+- [`DEPLOY.md`](DEPLOY.md) — Guia operacional único de deploy, segurança, backup e atualizações na VPS (Hostinger + CloudPanel)
+- [`CHANGELOG.md`](CHANGELOG.md) — Histórico técnico de alterações por versão SemVer
+- [`AGENTS.md`](AGENTS.md) — Regras obrigatórias de arquitetura, segurança e versionamento
 - [`docs/PRD.md`](docs/PRD.md) — Requisitos funcionais e regras de negócio
 - [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) — Escopo do MVP
 - [`docs/DATABASE-SCHEMA.md`](docs/DATABASE-SCHEMA.md) — Especificação das tabelas, FKs e índices
 - [`docs/ARCHITECTURE-DECISIONS.md`](docs/ARCHITECTURE-DECISIONS.md) — Decisões técnicas aprovadas e pendências
 - [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) — Auditoria de segurança, concorrência e integridade (Fase 4E)
+- [`docs/FRONTEND-AUDIT.md`](docs/FRONTEND-AUDIT.md) — Auditoria visual, mobile, acessibilidade e motion (Fase 5F)
+- [`docs/RELEASE-READINESS.md`](docs/RELEASE-READINESS.md) — Matriz de homologação final do MVP local (`v0.1.0-mvp-local`)
 - [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — Tokens, tipografia, componentes Blade e motion (Fase 5A)
-- [`docs/TASKS.md`](docs/TASKS.md) — Plano de execução sequencial
+- [`docs/TASKS.md`](docs/TASKS.md) — Roadmap consolidado do projeto

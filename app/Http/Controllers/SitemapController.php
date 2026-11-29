@@ -37,6 +37,12 @@ class SitemapController extends Controller
                 'priority' => '0.9',
                 'lastmod' => $products->first()?->updated_at?->toAtomString(),
             ],
+            [
+                'loc' => route('help.index'),
+                'changefreq' => 'monthly',
+                'priority' => '0.7',
+                'lastmod' => null,
+            ],
         ];
 
         foreach ($categories as $category) {

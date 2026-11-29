@@ -1,0 +1,30 @@
+# Changelog Técnico — A. Pratas 925
+
+Todas as alterações técnicas relevantes deste projeto são documentadas neste arquivo.
+
+O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Versionamento Semântico (SemVer 2.0.0)](https://semver.org/lang/pt-BR/).
+> **Nota:** As novidades voltadas ao proprietário da loja no painel administrativo ficam separadas em `resources/releases.json` em linguagem operacional de negócio.
+
+---
+
+## [v0.2.0] - 2026-11-29
+
+### Adicionado
+- **Central de Ajuda Pública (`/ajuda`):** `HelpController`, `HelpSearchRequest`, `HelpCenterService` e view `resources/views/help/index.blade.php` com busca/filtro SSR por assunto, acordeões acessíveis sem JS, `FAQPage` JSON-LD, atendimento condicional via WhatsApp e link no rodapé/sitemap.
+- **Suporte Administrativo (`/admin/ajuda`, `/admin/manual`, `/admin/versoes`):** `Admin\HelpController`, `Admin\ReleaseController`, `AdminHelpService`, grupo "Suporte" na sidebar administrativa e exibição discreta da versão atual no rodapé do menu via `AdminLayoutComposer`.
+- **Controle de Versões SemVer e Modal de Novidades:** `resources/releases.json`, `ReleaseService` (validação estrita e ordenação SemVer 2.0.0 sem chamadas externas ou execução de Git em runtime), migration incremental `create_admin_release_acknowledgments_table`, model `AdminReleaseAcknowledgment`, endpoint idempotente `POST /admin/versoes/reconhecer` e componente `<x-admin.release-modal>` isolado no bundle exclusivo `resources/js/admin.js`.
+- **Provisionamento Seguro em Produção (`app:create-admin`):** comando CLI interativo `CreateAdminCommand` com senha oculta, validação forte (`>= 12` caracteres, letras e números), bloqueio de promoção implícita ou sobrescrita de contas existentes e proteção `SensitiveParameter`.
+- **Documentação Operacional de Deploy:** `DEPLOY.md` (guia único para Hostinger VPS + CloudPanel), `.env.production.example` e regras permanentes de versionamento em `AGENTS.md`.
+
+### Corrigido e Aprimorado
+- **Isolamento de Bundle Frontend:** extração do JS administrativo (`adminUi`, `adminReleaseModal`, `imageUploadPreview`) para `resources/js/admin.js`, garantindo zero código ou metadados de versões no bundle público `resources/js/app.js`.
+- **Documentação de Segurança (`APP_KEY` e `AdminUserSeeder`):** corrigida a nota sobre `APP_PREVIOUS_KEYS` (aplicável apenas ao `Encrypter` nativo, não resolvendo automaticamente o fallback `HMAC-SHA256` customizado de tentativas visitantes em voo) e padronizado `php artisan app:create-admin` no lugar do `AdminUserSeeder` em produção.
+
+---
+
+## [v0.1.0-mvp-local] - 2026-11-29
+
+### Adicionado
+- **Fundação, Domínio e Segurança (Fases 1–4E):** arquitetura Laravel 13 + PHP 8.4 + MySQL 8.4+, autenticação nativa com sessão/Blade, `EnsureUserIsAdmin`, Policies (`Category`, `Product`, `ProductVariant`, `ProductImage`, `StoreSetting`, `Order`), `CartService` em centavos inteiros com Session Blocking, `OrderService` transacional com locks determinísticos, reserva imediata (`24h`), expiração agendada (`orders:expire-reservations`), `WhatsAppCheckoutService` com PII minimizado, consulta visitante por token de 256 bits (`SHA-256`), upload GD sanitizante (`ProductImageService`) e logs redigidos (`CustomizeSanitizedLogger`).
+- **Experiência Editorial e Painel Administrativo (Fases 5A–5F):** Design System minimalista mobile-first em Tailwind CSS v4 + Blade + Alpine.js (somente UI) + GSAP (`ScrollTrigger` sob demanda), Home editorial de 7 seções, catálogo com ordenação pelo preço efetivo mínimo, PDP com galeria 4:5 e fallback `A.925`, sacola, checkout focado em conversão, painel `/admin` completo, `/sitemap.xml`, `robots.txt` e JSON-LD real.
+- **Homologação Local (Fase 6):** invalidação pós-commit (`DB::afterCommit` + `Cache::lock`) de `StoreSetting` e `Category`, correção de limpeza pós-checkout da sacola ao zerar estoque e suíte de regressão/concorrência e validação Chrome E2E.

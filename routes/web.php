@@ -3,10 +3,12 @@
 use App\Http\Controllers\Account\OrderController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\HelpController as AdminHelpController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ProductImageController as AdminProductImageController;
 use App\Http\Controllers\Admin\ProductVariantController as AdminProductVariantController;
+use App\Http\Controllers\Admin\ReleaseController as AdminReleaseController;
 use App\Http\Controllers\Admin\StoreSettingController as AdminStoreSettingController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DesignSystemController;
 use App\Http\Controllers\GuestOrderController;
+use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SitemapController;
@@ -26,6 +29,7 @@ Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 
 Route::get('/produtos', [ProductController::class, 'index'])->name('products.index');
 Route::get('/produtos/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::get('/ajuda', HelpController::class)->name('help.index');
 
 Route::get('/carrinho', [CartController::class, 'index'])->name('cart.index');
 Route::post('/carrinho/itens', [CartController::class, 'store'])
@@ -207,6 +211,12 @@ Route::middleware(['auth', 'admin', 'sensitive.headers'])
         // Configurações da loja (WhatsApp + frete grátis)
         Route::get('/configuracoes', [AdminStoreSettingController::class, 'edit'])->name('settings.edit');
         Route::put('/configuracoes', [AdminStoreSettingController::class, 'update'])->name('settings.update');
+
+        // Suporte, Manual do Sistema e Controle de Versões
+        Route::get('/ajuda', [AdminHelpController::class, 'index'])->name('help.index');
+        Route::get('/manual', [AdminHelpController::class, 'manual'])->name('manual.index');
+        Route::get('/versoes', [AdminReleaseController::class, 'index'])->name('releases.index');
+        Route::post('/versoes/reconhecer', [AdminReleaseController::class, 'acknowledge'])->name('releases.acknowledge');
     });
 
 if (app()->environment(['local', 'testing'])) {

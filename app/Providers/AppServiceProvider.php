@@ -14,6 +14,7 @@ use App\Policies\ProductImagePolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\ProductVariantPolicy;
 use App\Policies\StoreSettingPolicy;
+use App\View\Composers\AdminLayoutComposer;
 use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
@@ -81,7 +82,10 @@ class AppServiceProvider extends ServiceProvider
             'orders.guest-show',
             'account.orders.index',
             'account.orders.show',
+            'help.index',
         ], StorefrontLayoutComposer::class);
+
+        View::composer('layouts.admin', AdminLayoutComposer::class);
 
         Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());
 

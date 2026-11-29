@@ -62,6 +62,14 @@ class User extends Authenticatable
         return $this->hasMany(Order::class);
     }
 
+    /**
+     * @return HasMany<AdminReleaseAcknowledgment, $this>
+     */
+    public function releaseAcknowledgments(): HasMany
+    {
+        return $this->hasMany(AdminReleaseAcknowledgment::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;
