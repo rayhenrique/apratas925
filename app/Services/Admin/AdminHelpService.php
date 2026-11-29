@@ -255,6 +255,20 @@ class AdminHelpService
                 ],
                 'attention' => 'Antes de divulgar a loja ao público, faça sempre um teste clicando no botão de WhatsApp da página inicial para confirmar se abre a conversa correta.',
             ],
+            [
+                'id' => 'atualizacoes-da-loja',
+                'number' => '12',
+                'title' => 'Atualizações da Loja',
+                'summary' => 'Como o responsável pela hospedagem consulta e instala uma atualização publicada.',
+                'shortcut_label' => 'Histórico de Versões',
+                'shortcut_route' => 'admin.releases.index',
+                'steps' => [
+                    'No terminal do servidor, use bash deploy.sh --check para conferir se há uma versão estável mais recente e bash deploy.sh --dry-run para simular a atualização.',
+                    'Use bash deploy.sh para iniciar a atualização mais recente. Confira a versão indicada e digite a identificação exibida para confirmar.',
+                    'A instalação faz uma cópia de segurança e coloca a loja em manutenção enquanto aplica a atualização. Ao terminar, confira a vitrine, a sacola e o painel.',
+                ],
+                'attention' => 'O responsável pela hospedagem deve seguir o DEPLOY.md para a primeira instalação do recurso e para recuperar uma atualização interrompida.',
+            ],
         ];
     }
 
@@ -389,6 +403,14 @@ class AdminHelpService
                         'module_route' => 'admin.releases.index',
                         'manual_chapter_id' => 'dashboard',
                         'manual_chapter_label' => 'Capítulo 01 — Dashboard',
+                    ],
+                    [
+                        'question' => 'Como verifico se há uma atualização disponível para a loja?',
+                        'answer' => 'O responsável pela hospedagem pode consultar a versão estável mais recente com bash deploy.sh --check. A consulta não inicia a instalação.',
+                        'module_label' => 'Histórico de Versões',
+                        'module_route' => 'admin.releases.index',
+                        'manual_chapter_id' => 'atualizacoes-da-loja',
+                        'manual_chapter_label' => 'Capítulo 12 — Atualizações da Loja',
                     ],
                 ],
             ],

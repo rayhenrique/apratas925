@@ -35,9 +35,9 @@ df -h . /home/apratas925-novo
 
 ## Bootstrap seguro a partir da v0.3.1
 
-Execute o bloco na VPS como usuário do site. Cole o **SHA completo do commit** informado na entrega da release. Para as próximas atualizações, substitua `v0.3.2` pela tag desejada e use o SHA correspondente.
+Use este bloco na primeira atualização a partir de uma instalação sem descoberta automática. Execute como usuário do site e informe a **tag anotada e o SHA completo do commit** da release aprovada. A descoberta automática estará disponível depois de instalar uma release que inclua esse recurso.
 
-O bootstrap baixa a tag para um repositório temporário privado, confere o objeto anotado, o commit, a versão declarada e a sintaxe do script. O preparo deixa a árvore e as referências do site intactas. A cópia temporária fica na home privada.
+O bootstrap baixa a tag para um repositório temporário privado, confere o objeto anotado, o commit, a versão declarada e a sintaxe do script. O preparo deixa a árvore e as referências do site intactas. A cópia temporária fica na home privada durante a execução.
 
 ```bash
 (
@@ -46,12 +46,13 @@ O bootstrap baixa a tag para um repositório temporário privado, confere o obje
     test "$(id -u)" -ne 0
     test "$(id -un)" = apratas925-novo
     cd /home/apratas925-novo/htdocs/apratas925.com
-    tag=v0.3.2
+    read -r -p 'Tag anotada da release a instalar: ' tag
     read -r -p "SHA completo do commit publicado para $tag: " expected_sha
     [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
     [[ "$expected_sha" =~ ^[0-9a-f]{40}$ ]]
 
     tmp=$(mktemp -d /home/apratas925-novo/.deploy-bootstrap.XXXXXXXX)
+    trap 'rm -rf -- "$tmp"' EXIT
     ref="refs/tags/$tag"
     git init --bare --quiet "$tmp/repo"
     git -C "$tmp/repo" -c credential.helper= fetch --no-tags \
@@ -61,6 +62,8 @@ O bootstrap baixa a tag para um repositório temporário privado, confere o obje
     git -C "$tmp/repo" merge-base --is-ancestor "$(git rev-parse HEAD)" "$expected_sha"
     git -C "$tmp/repo" show "$expected_sha:resources/releases.json" |
         /usr/bin/php8.4 -r 'exit((json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR)["current_version"] ?? "") === $argv[1] ? 0 : 1);' "$tag"
+    entry=$(git -C "$tmp/repo" ls-tree "$expected_sha" -- deploy.sh)
+    [[ "$entry" == '100644 blob '* || "$entry" == '100755 blob '* ]]
     git -C "$tmp/repo" show "$expected_sha:deploy.sh" > "$tmp/deploy.sh"
     test "$(git -C "$tmp/repo" hash-object "$tmp/deploy.sh")" = "$(git -C "$tmp/repo" rev-parse "$expected_sha:deploy.sh")"
     bash -n "$tmp/deploy.sh"
@@ -70,22 +73,25 @@ O bootstrap baixa a tag para um repositório temporário privado, confere o obje
 )
 ```
 
-O dry-run só consulta o ambiente, o banco local e o GitHub. Os arquivos temporários acima pertencem ao preparo do bootstrap. Se a tag ainda estiver ausente no site, o deploy compara ancestralidade, metadados e conteúdo após buscar o objeto e antes do checkout. Digite a tag exata para confirmar.
+Os arquivos temporários acima pertencem ao preparo do bootstrap. Ao aplicar, digite a tag exata para confirmar.
 
 ## Uso com deploy.sh instalado
 
 ```bash
 cd /home/apratas925-novo/htdocs/apratas925.com
 bash deploy.sh --help
-bash deploy.sh v0.3.2 --dry-run
-bash deploy.sh v0.3.2
+bash deploy.sh --check
+bash deploy.sh --dry-run
+bash deploy.sh
 ```
 
-O script trava o diretório, bloqueia downgrade e exige árvore limpa e HEAD na tag anotada da versão instalada. Também confere o banco, o espaço e `public/storage`. Para retomar após corrigir uma falha, é possível executar a mesma tag e preservar o backup original.
+`--check` lista a instalação e o destino com seus SHAs, usando as referências remotas. `--dry-run` também verifica o ambiente quando há atualização. Os dois comandos deixam a instalação intacta. Sem argumentos, o script seleciona a última tag estável anotada em ordem numérica. Se a loja já estiver nessa versão, sai antes de criar backup ou entrar em manutenção.
+
+Para escolher a versão, use `bash deploy.sh vX.Y.Z` ou `bash deploy.sh vX.Y.Z --dry-run`, substituindo `vX.Y.Z` pela tag publicada. O script trava o diretório, bloqueia downgrade e exige HEAD na tag anotada da versão instalada. O deploy exige árvore limpa e confere o banco, o espaço e `public/storage`. Para retomar uma atualização interrompida após o checkout, corrija a causa e informe explicitamente a tag instalada com a loja em manutenção. Preserve o backup original.
 
 Quando o preflight falhar, a mensagem indica a configuração ou a verificação envolvida sem exibir os valores do `.env` nem erros brutos do MySQL. Se apontar divergência no cache de configuração, confira as variáveis e o cache da própria loja antes de tentar novamente. As correções em `main` chegam à VPS pela próxima tag anotada. O bootstrap continua usando o script contido na tag escolhida.
 
-Após confirmação, o script ativa a manutenção e grava o backup. Em seguida, busca exclusivamente a tag escolhida, confere os SHAs, instala os lockfiles, compila o Vite, limpa a configuração e executa migrations incrementais. Antes de liberar, valida o ambiente, as migrations, o manifesto Vite e seus arquivos, o link das fotos e a versão. A implantação mantém `.env`, catálogo, estoque, fotos e pedidos. A recuperação de fotos tem operação separada.
+Para aplicar, o script extrai a cópia da release escolhida em um repositório temporário privado e valida o objeto anotado, o SHA, a ancestralidade, os metadados da release, o conteúdo do script e sua sintaxe. A cópia mantém o bloqueio da operação e pede a confirmação interativa. Depois de confirmar, ela ativa a manutenção e grava o backup. Em seguida, busca exclusivamente a tag escolhida no repositório da loja, confere os SHAs, instala os lockfiles, compila o Vite e executa as migrations incrementais. Antes de liberar, valida o ambiente, as migrations, o manifesto Vite, o link das fotos e a versão. A recuperação de fotos tem operação separada.
 
 ## Backup, falhas e recuperação operacional
 

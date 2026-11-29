@@ -24,12 +24,15 @@ success=0
 usage() {
     cat <<'HELP'
 Uso:
+  bash deploy.sh
+  bash deploy.sh --dry-run
+  bash deploy.sh --check
   bash deploy.sh vX.Y.Z
   bash deploy.sh vX.Y.Z --dry-run
   bash deploy.sh --help
 
-Executar no diretório da loja como apratas925-novo. A aplicação exige
-confirmação interativa. A simulação somente lê o ambiente e a tag remota.
+Sem tag explícita, usa a última tag estável anotada. Executar no diretório
+da loja como apratas925-novo. O deploy exige confirmação interativa.
 HELP
 }
 
@@ -233,30 +236,31 @@ read_environment() {
 }
 
 validate_release() {
-    local label=$1 sha=$2
+    local label=$1 sha=$2 repository=$3
     local declared
     # shellcheck disable=SC2016
-    declared=$(git show "$sha:resources/releases.json" 2>/dev/null |
+    declared=$(git -C "$repository" show "$sha:resources/releases.json" 2>/dev/null |
         "$php" -r '$data=json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo $data["current_version"] ?? "";' 2>/dev/null)
     [[ "$declared" == "$label" ]] || fail "A versão declarada no commit não corresponde a $label."
 }
 
 validate_target() {
-    local local_object local_sha object_type protected_path
-    local_object=$(git rev-parse --verify "$target_ref" 2>/dev/null)
-    local_sha=$(git rev-parse --verify "$target_ref^{commit}" 2>/dev/null)
-    object_type=$(git for-each-ref --format='%(objecttype) %(*objecttype) %(tag)' "$target_ref")
+    local repository=${1:-.} local_object local_sha object_type protected_path
+    local_object=$(git -C "$repository" rev-parse --verify "$target_ref" 2>/dev/null)
+    local_sha=$(git -C "$repository" rev-parse --verify "$target_ref^{commit}" 2>/dev/null) ||
+        fail 'A tag de destino precisa apontar para um commit.'
+    object_type=$(git -C "$repository" for-each-ref --format='%(objecttype) %(*objecttype) %(tag)' "$target_ref")
     [[ "$local_object" == "$remote_object" && "$local_sha" == "$remote_sha" && "$object_type" == "tag commit $target" ]] ||
         fail 'A tag local diverge da tag anotada verificada no origin.'
-    git merge-base --is-ancestor "$previous_sha" "$local_sha" ||
+    git -C "$repository" merge-base --is-ancestor "$previous_sha" "$local_sha" ||
         fail 'O commit atual não é ancestral do destino.'
-    validate_release "$target" "$local_sha"
+    validate_release "$target" "$local_sha" "$repository"
     for protected_path in .env public/storage public/hot storage/framework/down storage/framework/maintenance.php; do
-        if git cat-file -e "$local_sha:$protected_path" 2>/dev/null; then
+        if git -C "$repository" cat-file -e "$local_sha:$protected_path" 2>/dev/null; then
             fail 'A tag contém um caminho operacional que deve permanecer fora do Git.'
         fi
     done
-    [[ $(git ls-tree -r --name-only "$local_sha" -- storage/app/public) == storage/app/public/.gitignore ]] ||
+    [[ $(git -C "$repository" ls-tree -r --name-only "$local_sha" -- storage/app/public) == storage/app/public/.gitignore ]] ||
         fail 'A tag precisa preservar o disco público e seu .gitignore.'
 }
 
@@ -313,30 +317,152 @@ try {
 PHP
 }
 
+discover_target() {
+    local listing hash ref label candidates
+    local -A objects=() peeled=()
+    listing=$(git -c credential.helper= ls-remote --tags "$origin_url" 2>/dev/null) ||
+        fail 'Não foi possível consultar as tags no origin.'
+    while read -r hash ref; do
+        [[ "$ref" == refs/tags/* ]] || continue
+        label=${ref#refs/tags/}
+        label=${label%'^{}'}
+        [[ "$label" =~ $semver ]] || continue
+        [[ "$hash" =~ $sha_pattern ]] || fail 'O origin retornou um SHA inválido.'
+        if [[ "$ref" == "refs/tags/$label^{}" ]]; then
+            peeled[$label]=$hash
+        else
+            objects[$label]=$hash
+        fi
+    done <<< "$listing"
+
+    if [[ -z "$target" ]]; then
+        candidates=$(
+            for label in "${!peeled[@]}"; do
+                if [[ -n ${objects[$label]:-} && "${objects[$label]}" != "${peeled[$label]}" ]]; then
+                    printf '%s\n' "$label"
+                fi
+            done
+        )
+        [[ -n "$candidates" ]] || fail 'Nenhuma tag estável anotada foi encontrada no origin.'
+        target=$(sort -V <<< "$candidates" | tail -n 1)
+    fi
+    target_ref="refs/tags/$target"
+    remote_object=${objects[$target]:-}
+    remote_sha=${peeled[$target]:-}
+    [[ -n "$remote_object" && -n "$remote_sha" && "$remote_object" != "$remote_sha" ]] ||
+        fail 'A tag remota precisa ser anotada e apontar para um commit.'
+}
+
+bootstrap_target() (
+    local temporary script entry
+    temporary=$(mktemp -d -- "$site_home/.deploy-target.XXXXXXXX")
+    trap 'rm -rf -- "$temporary"' EXIT
+    script="$temporary/deploy.sh"
+    git init --bare --quiet "$temporary/repo" 2>/dev/null
+    git -C "$temporary/repo" -c credential.helper= fetch --quiet --no-tags --no-auto-gc "$origin_url" \
+        "$target_ref:$target_ref" 2>/dev/null || fail 'Falha ao buscar a tag no bootstrap privado.'
+    validate_target "$temporary/repo"
+    entry=$(git -C "$temporary/repo" ls-tree "$remote_sha" -- deploy.sh)
+    [[ "$entry" == '100644 blob '* || "$entry" == '100755 blob '* ]] || fail 'A release precisa conter deploy.sh como arquivo regular.'
+    git -C "$temporary/repo" show "$remote_sha:deploy.sh" > "$script" 2>/dev/null ||
+        fail 'A release não contém deploy.sh.'
+    [[ -s "$script" &&
+        $(git -C "$temporary/repo" hash-object --no-filters "$script") == "$(git -C "$temporary/repo" rev-parse "$remote_sha:deploy.sh")" ]] ||
+        fail 'O conteúdo do script da release diverge do Git.'
+    bash -n "$script" 2>/dev/null || fail 'O script da release tem sintaxe inválida.'
+    # The child inherits the open directory descriptor. The parent keeps it until the child exits.
+    bash "$script" --apply-pinned "$target" "$remote_sha" "$remote_object" "$previous_sha" "$lock_fd"
+)
+
 if [[ ${1:-} == --help && $# -eq 1 ]]; then
     usage
     exit 0
 fi
-[[ $# -ge 1 && $# -le 2 && ${1:-} =~ $semver && ( $# -eq 1 || $2 == --dry-run ) ]] ||
-    fail 'Informe uma tag estável vX.Y.Z seguida, opcionalmente, de --dry-run. Veja --help.'
-target=$1
-target_ref="refs/tags/$target"
-dry_run=${2:-}
+target=
+mode=deploy
+pinned=0
+case ${1:-} in
+    '') [[ $# -eq 0 ]] || fail 'Argumentos inválidos. Veja --help.' ;;
+    --check | --dry-run)
+        [[ $# -eq 1 ]] || fail 'Argumentos inválidos. Veja --help.'
+        mode=$1
+        ;;
+    --apply-pinned)
+        [[ $# -eq 6 && $2 =~ $semver && $3 =~ $sha_pattern && $4 =~ $sha_pattern &&
+            $5 =~ $sha_pattern && $6 =~ ^[1-9][0-9]*$ ]] || fail 'Bootstrap inválido.'
+        pinned=1
+        target=$2 expected_sha=$3 expected_object=$4 expected_previous=$5 lock_fd=$6
+        ;;
+    *)
+        [[ $1 =~ $semver && ( $# -eq 1 || ( $# -eq 2 && $2 == --dry-run ) ) ]] ||
+            fail 'Informe uma tag estável vX.Y.Z seguida, opcionalmente, de --dry-run. Veja --help.'
+        target=$1
+        mode=${2:-deploy}
+        ;;
+esac
+explicit=$target
 
 [[ $(id -u) != 0 && $(id -un) == "$site_user" ]] || fail "Execute como $site_user."
 [[ $(pwd -P) == "$app_dir" ]] || fail "Execute em $app_dir."
-for dependency in git flock realpath stat df du awk sort grep tail head sleep date cp cmp tar gzip sha256sum mktemp mkdir mv rm composer node npm mysqldump; do
+for dependency in git flock realpath sort tail; do
     command -v "$dependency" >/dev/null || fail "Dependência ausente: $dependency."
 done
-[[ -x "$php" && -f artisan && -f vendor/autoload.php && -f .env && ! -L .env && -r .env
-    && -d "$storage_dir" && -w storage/framework && -w bootstrap/cache && -w public ]] ||
-    fail 'PHP, aplicação instalada, .env ou diretórios graváveis indisponíveis.'
-
-exec {lock_fd}< .
+[[ -x "$php" ]] || fail 'PHP do site indisponível.'
+if (( pinned )); then
+    [[ . -ef /dev/fd/$lock_fd ]] || fail 'O bootstrap precisa herdar o lock do diretório da loja.'
+    script_path=$(realpath -e -- "${BASH_SOURCE[0]}")
+    bootstrap_repo="${script_path%/*}/repo"
+    [[ "$script_path" == "$site_home"/.deploy-target.????????/deploy.sh && -O "${script_path%/*}" && -d "$bootstrap_repo" ]] ||
+        fail 'O deploy fixado precisa executar a cópia privada da release.'
+else
+    exec {lock_fd}< .
+fi
 flock -n "$lock_fd" || fail 'Já existe um deploy ou uma verificação em andamento.'
 [[ $(realpath -e -- "$(git rev-parse --show-toplevel 2>/dev/null)") == "$app_dir" && $(git remote get-url origin 2>/dev/null) == "$origin_url" ]] ||
     fail 'Repositório ou origin incompatível com a loja.'
 [[ $(git rev-parse --is-shallow-repository) == false ]] || fail 'O histórico local precisa estar completo.'
+
+previous_sha=$(git rev-parse --verify HEAD)
+# shellcheck disable=SC2016
+current=$("$php" -r '$v=json_decode(file_get_contents("resources/releases.json"),true,512,JSON_THROW_ON_ERROR);echo $v["current_version"]??"";' 2>/dev/null)
+[[ "$current" =~ $semver && $(git cat-file -t "refs/tags/$current" 2>/dev/null) == tag
+    && $(git rev-parse --verify "refs/tags/$current^{commit}" 2>/dev/null) == "$previous_sha" ]] ||
+    fail 'HEAD precisa corresponder à tag SemVer anotada declarada na instalação.'
+if [[ -n "$target" && $(printf '%s\n' "$current" "$target" | sort -V | tail -n 1) != "$target" ]]; then
+    fail "Downgrade bloqueado: $current → $target."
+fi
+discover_target
+[[ $(printf '%s\n' "$current" "$target" | sort -V | tail -n 1) == "$target" ]] ||
+    fail "Downgrade bloqueado: $current → $target."
+[[ -z ${DEPLOY_EXPECTED_SHA:-} || "$DEPLOY_EXPECTED_SHA" == "$remote_sha" ]] ||
+    fail 'O SHA do destino diverge do valor fornecido no bootstrap.'
+if (( pinned )); then
+    [[ "$previous_sha" == "$expected_previous" && "$remote_sha" == "$expected_sha" && "$remote_object" == "$expected_object" ]] ||
+        fail 'A instalação ou a tag mudou desde o bootstrap.'
+    [[ $(git -C "$bootstrap_repo" hash-object --no-filters "$script_path") == "$(git -C "$bootstrap_repo" rev-parse "$remote_sha:deploy.sh" 2>/dev/null)" ]] ||
+        fail 'A cópia privada diverge do script da release.'
+else
+    record "Origem $current ($previous_sha) → destino $target ($remote_sha)"
+fi
+if git show-ref --verify --quiet "$target_ref"; then
+    validate_target
+elif [[ "$mode" == --dry-run ]]; then
+    record 'Tag ausente no Git local. O bootstrap de deploy verifica a ancestralidade e o conteúdo.'
+fi
+if [[ "$current" == "$target" && ( -z "$explicit" || ! -s "$down_file" || "$mode" == --check ) ]]; then
+    record 'A instalação já está na versão selecionada.'
+    exit 0
+fi
+if [[ "$mode" == --check ]]; then
+    record 'Atualização disponível.'
+    exit 0
+fi
+for dependency in bash stat df du awk grep sleep date cp cmp tar gzip sha256sum mktemp mkdir mv rm composer node npm mysqldump; do
+    command -v "$dependency" >/dev/null || fail "Dependência ausente: $dependency."
+done
+[[ -f artisan && -f vendor/autoload.php && -f .env && ! -L .env && -r .env
+    && -d "$storage_dir" && -w storage/framework && -w bootstrap/cache && -w public ]] ||
+    fail 'Aplicação instalada, .env ou diretórios graváveis indisponíveis.'
 tree_status=$(git -c core.fsmonitor=false -c core.untrackedCache=false status --porcelain=v1 --untracked-files=all 2>/dev/null) ||
     fail 'Não foi possível verificar a árvore Git.'
 [[ -z "$tree_status" ]] ||
@@ -377,45 +503,18 @@ required_kb=$((1048576 + storage_kb + 3 * db_kb))
 (( app_free_kb >= required_kb && backup_free_kb >= required_kb )) ||
     fail "Espaço insuficiente para build e backup. Estimativa mínima: $required_kb KiB."
 
-previous_sha=$(git rev-parse --verify HEAD)
-# shellcheck disable=SC2016
-current=$("$php" -r '$v=json_decode(file_get_contents("resources/releases.json"),true,512,JSON_THROW_ON_ERROR);echo $v["current_version"]??"";' 2>/dev/null)
-[[ "$current" =~ $semver && $(git cat-file -t "refs/tags/$current" 2>/dev/null) == tag
-    && $(git rev-parse --verify "refs/tags/$current^{commit}" 2>/dev/null) == "$previous_sha" ]] ||
-    fail 'HEAD precisa corresponder à tag SemVer anotada declarada na instalação.'
-lowest=$(printf '%s\n%s\n' "$current" "$target" | sort -V | head -n 1)
-[[ "$lowest" == "$current" ]] || fail "Downgrade bloqueado: $current → $target."
-
-remote_listing=$(git -c credential.helper= ls-remote --exit-code --tags "$origin_url" "$target_ref" "$target_ref^{}" 2>/dev/null) ||
-    fail 'A tag de destino não foi encontrada no origin.'
-remote_object=
-remote_sha=
-while read -r hash ref; do
-    [[ "$hash" =~ $sha_pattern ]] || fail 'O origin retornou um SHA inválido.'
-    case "$ref" in
-        "$target_ref") remote_object=$hash ;;
-        "$target_ref^{}") remote_sha=$hash ;;
-        *) fail 'O origin retornou uma referência inesperada.' ;;
-    esac
-done <<< "$remote_listing"
-[[ -n "$remote_object" && -n "$remote_sha" && "$remote_object" != "$remote_sha" ]] ||
-    fail 'A tag remota precisa ser anotada e apontar para um commit.'
-[[ -z ${DEPLOY_EXPECTED_SHA:-} || "$DEPLOY_EXPECTED_SHA" == "$remote_sha" ]] ||
-    fail 'O SHA do destino diverge do valor fornecido no bootstrap.'
-
-if git show-ref --verify --quiet "$target_ref"; then
-    validate_target
-elif [[ -n "$dry_run" ]]; then
-    record 'Tag ausente no Git local. O deploy verifica a ancestralidade e o conteúdo após buscar o objeto.'
-fi
-record "Origem $current ($previous_sha) → destino $target ($remote_sha)"
-if [[ -n "$dry_run" ]]; then
+if [[ "$mode" == --dry-run ]]; then
     record 'Simulação concluída. Espaço, configuração, banco local e tag remota conferidos.'
     exit 0
 fi
 
 [[ -t 0 && -t 1 ]] || fail 'O deploy exige um terminal interativo.'
-read -r -p "Digite $target para confirmar o deploy: " confirmation
+if (( ! pinned )); then
+    phase='Validando o bootstrap privado da release'
+    bootstrap_target
+    exit 0
+fi
+read -r -p "Digite $target para confirmar o deploy: " confirmation || fail 'Deploy cancelado.'
 [[ "$confirmation" == "$target" ]] || fail 'Deploy cancelado.'
 
 phase='Preparando backup privado'
