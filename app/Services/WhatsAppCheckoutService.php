@@ -69,7 +69,7 @@ class WhatsAppCheckoutService
 
     public function resolveValidatedDestinationNumber(): string
     {
-        $setting = StoreSetting::query()->first();
+        $setting = StoreSetting::query()->orderBy('id')->first();
         $rawNumber = $setting instanceof StoreSetting
             ? $setting->whatsapp_number
             : (string) config('store.whatsapp_number', '');

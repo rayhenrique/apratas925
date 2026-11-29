@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -72,6 +73,8 @@ class CatalogDemoSeeder extends Seeder
                 'updated_at' => $now,
             ]);
         }
+
+        StorefrontLayoutComposer::invalidateCategoriesCacheAfterCommit();
 
         $products = [
             [

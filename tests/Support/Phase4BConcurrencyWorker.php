@@ -8,6 +8,7 @@ use App\Services\Admin\AdminCatalogService;
 use App\Services\Admin\InventoryService;
 use App\Services\Admin\StoreSettingService;
 use App\Services\OrderService;
+use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
@@ -164,6 +165,18 @@ try {
                 'ok' => true,
                 'id' => $setting->id,
                 'whatsapp_number' => $setting->whatsapp_number,
+            ];
+            break;
+
+        case 'storefront_read_settings':
+            /** @var StorefrontLayoutComposer $composer */
+            $composer = $app->make(StorefrontLayoutComposer::class);
+            $resolved = $composer->resolveStoreSettings();
+
+            $result = [
+                'ok' => true,
+                'whatsapp_number' => $resolved->whatsapp_number,
+                'free_shipping_label' => $resolved->free_shipping_label,
             ];
             break;
 

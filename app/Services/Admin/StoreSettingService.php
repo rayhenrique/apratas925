@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Exceptions\Admin\AdminDomainException;
 use App\Models\StoreSetting;
+use App\View\Composers\StorefrontLayoutComposer;
 use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Support\Facades\DB;
 
@@ -66,6 +67,8 @@ class StoreSettingService
                 ['singleton_key'],
                 ['whatsapp_number', 'free_shipping_label', 'updated_at'],
             );
+
+            StorefrontLayoutComposer::invalidateSettingsCacheAfterCommit();
 
             return StoreSetting::query()
                 ->useWritePdo()

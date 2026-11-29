@@ -55,8 +55,8 @@
     - [x] Corrigir inconsistência entre ordenação por `base_price` e preço efetivo mínimo exibido no catálogo (`EFFECTIVE_MIN_PRICE_SQL` alinhado ao `<x-product-card />`).
     - [x] Otimizar consultas redundantes do `StorefrontLayoutComposer` (cache escalar compatível com `serializable_classes=false` + invalidação Eloquent + categorias restauradas na sacola), refinar máscaras de telefone/CEP com colagem/cursor/`Backspace` e implementar retenção/restauração de foco e recuperação `bfcache` nos overlays.
 
-- [ ] **Fase 6: Testes Automatizados (Pest ou PHPUnit) das Regras Centrais**
-  - [ ] Testar busca rápida no catálogo, carrinho, validação de estoque e frete grátis (`0.00`).
-  - [ ] Testar checkout via WhatsApp e geração do link `wa.me` com itens e numerações.
-  - [ ] Testar checkout via Mercado Pago, webhook idempotente e estorno de estoque em cancelamento (etapa VPS).
-  - [ ] Testar autorização e bloqueio de rotas administrativas para não-admins.
+- [x] **Fase 6: Testes Automatizados e Homologação Final do MVP Local (`v0.1.0-mvp-local`)** *(escopo local concluído; itens exclusivos de VPS mantidos pendentes abaixo)*
+  - [x] Testar busca rápida no catálogo, carrinho, validação de estoque, frete grátis (`0.00`), invalidação pós-commit do cache de `store_settings`/`categories` (`upsert`/transações) e limpeza pós-checkout da sacola ao consumir a última unidade.
+  - [x] Testar checkout via WhatsApp e geração do link `wa.me` com itens, numerações, snapshots imutáveis, minimização de PII, concorrência pela última unidade e fluxos críticos sem JavaScript (`Phase6MvpHomologationTest` + Chrome isolado).
+  - [ ] Testar checkout via Mercado Pago, webhook idempotente e estorno de estoque em cancelamento *(pendente para a etapa futura de VPS — estorno único em cancelamento/expiração do fluxo WhatsApp já homologado localmente)*.
+  - [x] Testar autorização, isolamento IDOR/BOLA, bloqueio de rotas administrativas para não-admins, caches (`config:cache`, `route:cache`, `view:cache`), auditorias (`composer audit`, `npm audit`, `check-platform-reqs`) e consolidar `docs/DEPLOYMENT-CHECKLIST.md` e `docs/RELEASE-READINESS.md`.

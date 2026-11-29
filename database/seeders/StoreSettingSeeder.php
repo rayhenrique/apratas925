@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -46,6 +47,8 @@ class StoreSettingSeeder extends Seeder
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        StorefrontLayoutComposer::invalidateSettingsCacheAfterCommit();
     }
 
     public static function isPlaceholderWhatsapp(string $number): bool

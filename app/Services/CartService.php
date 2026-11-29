@@ -285,8 +285,9 @@ class CartService
     }
 
     /**
-     * Limpa o carrinho somente se o estado atual ainda corresponder ao snapshot confirmado,
-     * impedindo apagar itens adicionados em uma compra posterior durante replays.
+     * Limpa o carrinho somente se os itens/quantidades/preços atuais na sessão ainda corresponderem
+     * ao snapshot confirmado antes da reserva de estoque (mesmo que o estoque tenha zerado na criação
+     * do próprio pedido), impedindo apagar itens adicionados em uma compra posterior.
      */
     public function clearIfMatchesSnapshot(string $expectedSnapshotHash): void
     {
@@ -297,12 +298,84 @@ class CartService
                 return;
             }
 
-            $currentHash = $this->computePriceSnapshotHash($this->buildSummary($rawItems));
+            $currentHash = $this->computeSessionItemsSnapshotHash($rawItems);
 
             if (hash_equals($expectedSnapshotHash, $currentHash)) {
                 $this->sessionManager->driver()->forget(self::SESSION_KEY);
             }
         });
+    }
+
+    /**
+     * Calcula o hash canônico dos itens atualmente na sessão independentemente da baixa de estoque
+     * recém-efetuada pelo próprio pedido.
+     *
+     * @param  array<int, array{quantity: int, added_unit_price_cents: int|null}>  $rawItems
+     */
+    private function computeSessionItemsSnapshotHash(array $rawItems): string
+    {
+        $variants = ProductVariant::withTrashed()
+            ->with([
+                'product' => fn (BelongsTo $query) => $query->withTrashed()->with([
+                    'category' => fn (BelongsTo $categoryQuery) => $categoryQuery->withTrashed(),
+                ]),
+            ])
+            ->whereIn('id', array_keys($rawItems))
+            ->get()
+            ->keyBy('id');
+
+        $canonicalItems = [];
+        $subtotalCents = 0;
+
+        foreach ($rawItems as $variantId => $entry) {
+            $quantity = max(1, (int) $entry['quantity']);
+            $variant = $variants->get($variantId);
+
+            if (! $variant instanceof ProductVariant || $variant->product === null || $variant->product->category === null) {
+                continue;
+            }
+
+            $product = $variant->product;
+            $category = $product->category;
+
+            $commerciallyActive = $variant->is_active
+                && ! $variant->trashed()
+                && $product->is_active
+                && ! $product->trashed()
+                && $category->is_active
+                && ! $category->trashed();
+
+            if (! $commerciallyActive) {
+                continue;
+            }
+
+            $unitPriceCents = self::decimalToCents($variant->effective_price ?? '0.00');
+            if (
+                $unitPriceCents > OrderService::MAX_DECIMAL_10_2_CENTS
+                || $unitPriceCents > intdiv(OrderService::MAX_DECIMAL_10_2_CENTS, $quantity)
+                || $subtotalCents > (OrderService::MAX_DECIMAL_10_2_CENTS - ($unitPriceCents * $quantity))
+            ) {
+                continue;
+            }
+
+            $canonicalItems[(int) $variantId] = [
+                'variant_id' => (int) $variantId,
+                'quantity' => $quantity,
+                'unit_price_cents' => $unitPriceCents,
+            ];
+            $subtotalCents += $unitPriceCents * $quantity;
+        }
+
+        ksort($canonicalItems, SORT_NUMERIC);
+
+        $payload = [
+            'items' => array_values($canonicalItems),
+            'subtotal_cents' => $subtotalCents,
+            'shipping_cents' => 0,
+            'total_cents' => $subtotalCents,
+        ];
+
+        return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
     }
 
     public static function decimalToCents(string $amount): int

@@ -6,8 +6,10 @@ use App\Models\Category;
 use App\Models\StoreSetting;
 use App\Services\CartService;
 use Database\Seeders\StoreSettingSeeder;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -16,6 +18,10 @@ class StorefrontLayoutComposer
     public const CATEGORIES_CACHE_KEY = 'storefront.active_categories';
 
     public const SETTINGS_CACHE_KEY = 'storefront.store_settings_row';
+
+    private const CATEGORIES_LOCK_KEY = 'storefront.lock.active_categories';
+
+    private const SETTINGS_LOCK_KEY = 'storefront.lock.store_settings_row';
 
     private const CACHE_TTL_SECONDS = 300;
 
@@ -109,6 +115,49 @@ class StorefrontLayoutComposer
         $view->with('cartSummary', $this->memoizedCartSummary);
     }
 
+    public static function invalidateSettingsCacheAfterCommit(): void
+    {
+        DB::afterCommit(static function (): void {
+            self::runWithCacheLock(self::SETTINGS_LOCK_KEY, static function (): void {
+                Cache::forget(self::SETTINGS_CACHE_KEY);
+            });
+
+            if (app()->resolved(self::class)) {
+                app(self::class)->flushMemoized();
+            }
+        });
+    }
+
+    public static function invalidateCategoriesCacheAfterCommit(): void
+    {
+        DB::afterCommit(static function (): void {
+            self::runWithCacheLock(self::CATEGORIES_LOCK_KEY, static function (): void {
+                Cache::forget(self::CATEGORIES_CACHE_KEY);
+            });
+
+            if (app()->resolved(self::class)) {
+                app(self::class)->flushMemoized();
+            }
+        });
+    }
+
+    /**
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    private static function runWithCacheLock(string $lockKey, callable $callback): mixed
+    {
+        $store = Cache::getStore();
+
+        if ($store instanceof LockProvider) {
+            return Cache::lock($lockKey, 5)->block(3, $callback);
+        }
+
+        return $callback();
+    }
+
     public function resolveStoreSettings(): StoreSetting
     {
         $this->syncRequestScope();
@@ -117,25 +166,33 @@ class StorefrontLayoutComposer
             return $this->memoizedSettings;
         }
 
-        $cached = Cache::remember(
-            self::SETTINGS_CACHE_KEY,
-            self::CACHE_TTL_SECONDS,
-            static function (): array|string {
+        $cached = Cache::get(self::SETTINGS_CACHE_KEY);
+
+        if ($cached === null) {
+            $cached = self::runWithCacheLock(self::SETTINGS_LOCK_KEY, static function (): array|string {
+                $rechecked = Cache::get(self::SETTINGS_CACHE_KEY);
+                if (is_array($rechecked) || $rechecked === '__empty__') {
+                    return $rechecked;
+                }
+
                 $row = StoreSetting::query()
+                    ->useWritePdo()
                     ->orderBy('id')
                     ->first(['id', 'whatsapp_number', 'free_shipping_label']);
 
-                if ($row === null) {
-                    return '__empty__';
-                }
+                $payload = $row === null
+                    ? '__empty__'
+                    : [
+                        'id' => (int) $row->id,
+                        'whatsapp_number' => (string) $row->whatsapp_number,
+                        'free_shipping_label' => (string) $row->free_shipping_label,
+                    ];
 
-                return [
-                    'id' => (int) $row->id,
-                    'whatsapp_number' => (string) $row->whatsapp_number,
-                    'free_shipping_label' => (string) $row->free_shipping_label,
-                ];
-            }
-        );
+                Cache::put(self::SETTINGS_CACHE_KEY, $payload, self::CACHE_TTL_SECONDS);
+
+                return $payload;
+            });
+        }
 
         if (is_array($cached) && isset($cached['id'])) {
             $model = (new StoreSetting)->forceFill([
@@ -165,28 +222,35 @@ class StorefrontLayoutComposer
             return $this->memoizedCategories;
         }
 
-        $cachedRows = Cache::remember(
-            self::CATEGORIES_CACHE_KEY,
-            self::CACHE_TTL_SECONDS,
-            static fn (): array => Category::query()
-                ->active()
-                ->ordered()
-                ->orderBy('id')
-                ->get(['id', 'name', 'slug', 'description', 'sort_order', 'is_active'])
-                ->map(static fn (Category $category): array => [
-                    'id' => (int) $category->id,
-                    'name' => (string) $category->name,
-                    'slug' => (string) $category->slug,
-                    'description' => $category->description !== null ? (string) $category->description : null,
-                    'sort_order' => (int) $category->sort_order,
-                    'is_active' => (bool) $category->is_active,
-                ])
-                ->all()
-        );
+        $cachedRows = Cache::get(self::CATEGORIES_CACHE_KEY);
 
         if (! is_array($cachedRows)) {
-            Cache::forget(self::CATEGORIES_CACHE_KEY);
-            $cachedRows = [];
+            $cachedRows = self::runWithCacheLock(self::CATEGORIES_LOCK_KEY, static function (): array {
+                $rechecked = Cache::get(self::CATEGORIES_CACHE_KEY);
+                if (is_array($rechecked)) {
+                    return $rechecked;
+                }
+
+                $rows = Category::query()
+                    ->useWritePdo()
+                    ->active()
+                    ->ordered()
+                    ->orderBy('id')
+                    ->get(['id', 'name', 'slug', 'description', 'sort_order', 'is_active'])
+                    ->map(static fn (Category $category): array => [
+                        'id' => (int) $category->id,
+                        'name' => (string) $category->name,
+                        'slug' => (string) $category->slug,
+                        'description' => $category->description !== null ? (string) $category->description : null,
+                        'sort_order' => (int) $category->sort_order,
+                        'is_active' => (bool) $category->is_active,
+                    ])
+                    ->all();
+
+                Cache::put(self::CATEGORIES_CACHE_KEY, $rows, self::CACHE_TTL_SECONDS);
+
+                return $rows;
+            });
         }
 
         return $this->memoizedCategories = Category::hydrate($cachedRows);

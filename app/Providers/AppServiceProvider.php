@@ -18,7 +18,6 @@ use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -63,22 +62,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StoreSetting::class, StoreSettingPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
 
-        $forgetCategoriesCache = function (): void {
-            Cache::forget(StorefrontLayoutComposer::CATEGORIES_CACHE_KEY);
-            if ($this->app->resolved(StorefrontLayoutComposer::class)) {
-                $this->app->make(StorefrontLayoutComposer::class)->flushMemoized();
-            }
-        };
+        $forgetCategoriesCache = static fn () => StorefrontLayoutComposer::invalidateCategoriesCacheAfterCommit();
         Category::saved($forgetCategoriesCache);
         Category::deleted($forgetCategoriesCache);
         Category::restored($forgetCategoriesCache);
+        Category::forceDeleted($forgetCategoriesCache);
 
-        $forgetSettingsCache = function (): void {
-            Cache::forget(StorefrontLayoutComposer::SETTINGS_CACHE_KEY);
-            if ($this->app->resolved(StorefrontLayoutComposer::class)) {
-                $this->app->make(StorefrontLayoutComposer::class)->flushMemoized();
-            }
-        };
+        $forgetSettingsCache = static fn () => StorefrontLayoutComposer::invalidateSettingsCacheAfterCommit();
         StoreSetting::saved($forgetSettingsCache);
         StoreSetting::deleted($forgetSettingsCache);
 

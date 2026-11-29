@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\OrderService;
+use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -205,16 +206,27 @@ class Phase4EConcurrencyAuditTest extends TestCase
         $results = $this->runConcurrentWorkers([
             [
                 'action' => 'admin_update_store_setting',
+                'use_database_session_and_cache' => true,
                 'whatsapp_number' => '5511987654321',
                 'free_shipping_label' => 'Frete Grátis Concorrente A',
             ],
             [
+                'action' => 'storefront_read_settings',
+                'use_database_session_and_cache' => true,
+            ],
+            [
                 'action' => 'admin_update_store_setting',
+                'use_database_session_and_cache' => true,
                 'whatsapp_number' => '5511976543210',
                 'free_shipping_label' => 'Frete Grátis Concorrente B',
             ],
             [
+                'action' => 'storefront_read_settings',
+                'use_database_session_and_cache' => true,
+            ],
+            [
                 'action' => 'admin_update_store_setting',
+                'use_database_session_and_cache' => true,
                 'whatsapp_number' => '5521988887777',
                 'free_shipping_label' => 'Frete Grátis Concorrente C',
             ],
@@ -226,6 +238,23 @@ class Phase4EConcurrencyAuditTest extends TestCase
 
         $this->assertSame(1, DB::table('store_settings')->count());
         $this->assertSame(1, (int) DB::table('store_settings')->value('singleton_key'));
+
+        // Garante que após a rajada concorrente de upserts + leituras, o cache compartilhado reflete exatamente o valor comitado
+        $committedRow = DB::table('store_settings')->where('singleton_key', 1)->first();
+        $this->assertNotNull($committedRow);
+
+        $previousCache = config('cache.default');
+        try {
+            config(['cache.default' => 'database']);
+            $composer = $this->app->make(StorefrontLayoutComposer::class);
+            $composer->flushMemoized();
+            $resolvedAfterCommit = $composer->resolveStoreSettings();
+
+            $this->assertSame((string) $committedRow->whatsapp_number, $resolvedAfterCommit->whatsapp_number);
+            $this->assertSame((string) $committedRow->free_shipping_label, $resolvedAfterCommit->free_shipping_label);
+        } finally {
+            config(['cache.default' => $previousCache]);
+        }
     }
 
     public function test_concurrent_category_soft_delete_and_product_creation_never_deadlock_or_orphan_product(): void

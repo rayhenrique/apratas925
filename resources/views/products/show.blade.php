@@ -183,8 +183,8 @@
                                 <img
                                     x-show="!failedImages[activeImageIndex]"
                                     x-on:error="markImageFailed(activeImageIndex)"
-                                    :src="activeImage?.url || '{{ $firstImage['url'] }}'"
-                                    :alt="activeImage?.alt || '{{ $firstImage['alt'] }}'"
+                                    :src="activeImage?.url || @js($firstImage['url'])"
+                                    :alt="activeImage?.alt || @js($firstImage['alt'])"
                                     src="{{ $firstImage['url'] }}"
                                     alt="{{ $firstImage['alt'] }}"
                                     width="800"
@@ -292,7 +292,7 @@
                                     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                         <span
                                             class="price-tabular text-2xl font-medium text-ink sm:text-[1.75rem]"
-                                            x-text="selectedVariant ? selectedVariant.price_formatted : '{{ $initialPriceFormatted }}'"
+                                            x-text="selectedVariant ? selectedVariant.price_formatted : @js($initialPriceFormatted)"
                                         >
                                             {{ $initialPriceFormatted }}
                                         </span>
@@ -335,7 +335,7 @@
                                         @if ($initialVariant)
                                             <span
                                                 class="price-tabular text-graphite"
-                                                x-text="selectedVariant ? `SKU ${selectedVariant.sku}` : 'SKU {{ $initialVariant['sku'] }}'"
+                                                x-text="selectedVariant ? `SKU ${selectedVariant.sku}` : @js('SKU '.$initialVariant['sku'])"
                                             >
                                                 SKU {{ $initialVariant['sku'] }}
                                             </span>
@@ -368,7 +368,7 @@
                                         @if ($variantOptions->isNotEmpty())
                                             <span
                                                 class="text-xs text-graphite truncate max-w-[180px]"
-                                                x-text="selectedVariant ? selectedVariant.label : '{{ $initialVariant['label'] ?? '' }}'"
+                                                x-text="selectedVariant ? selectedVariant.label : @js($initialVariant['label'] ?? '')"
                                             >
                                                 {{ $initialVariant['label'] ?? '' }}
                                             </span>
@@ -607,13 +607,13 @@
                     <div class="min-w-0">
                         <p
                             class="truncate text-[11px] font-medium uppercase tracking-[0.12em] text-graphite"
-                            x-text="selectedVariant ? selectedVariant.label : '{{ $initialVariant['label'] ?? '' }}'"
+                            x-text="selectedVariant ? selectedVariant.label : @js($initialVariant['label'] ?? '')"
                         >
                             {{ $initialVariant['label'] ?? '' }}
                         </p>
                         <p
                             class="price-tabular text-base font-medium text-ink"
-                            x-text="selectedVariant ? selectedVariant.price_formatted : '{{ $initialPriceFormatted }}'"
+                            x-text="selectedVariant ? selectedVariant.price_formatted : @js($initialPriceFormatted)"
                         >
                             {{ $initialPriceFormatted }}
                         </p>

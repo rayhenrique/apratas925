@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E) e **5 (5A–5F)** concluídas (Design System editorial mobile-first, Home editorial, catálogo/detalhe de produto, sacola, checkout WhatsApp, acompanhamento visitante, conta/autenticação, Painel Administrativo e **Auditoria Visual, Acessibilidade WCAG 2.2 AA, SEO/JSON-LD e Performance Frontend** documentada em `docs/FRONTEND-AUDIT.md`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** **MVP Local Homologado (`v0.1.0-mvp-local` — Fases 1 a 6 concluídas no escopo local)**. Inclui Design System editorial mobile-first, Home editorial, catálogo/detalhe de produto, sacola, checkout assistido via WhatsApp, acompanhamento visitante por token, área do cliente, Painel Administrativo completo, auditorias de segurança/performance (`docs/BACKEND-AUDIT.md`, `docs/FRONTEND-AUDIT.md`) e prontidão/checklist de implantação (`docs/RELEASE-READINESS.md`, `docs/DEPLOYMENT-CHECKLIST.md`). Permanecem pendentes para a **etapa futura de VPS**: integração **Mercado Pago** (`CHECKOUT_MERCADO_PAGO_ENABLED=false`), envio de e-mails via **SMTP real** (`MAIL_MAILER=log` localmente), homologação em aparelhos físicos/WebViews nativas e publicação das fotografias comerciais definitivas.
 
 ---
 
