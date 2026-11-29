@@ -1,8 +1,8 @@
 # A. Pratas 925 (`apratas925.com`)
 
-E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
+E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E) e **5A (Frontend Foundation & Design System)** concluídas (tokens Tailwind v4 `@theme`, fontes self-hosted `Playfair Display` + `Inter`, Alpine.js UI-only, GSAP + ScrollTrigger com `prefers-reduced-motion`, componentes `<x-ui.*>`, showcase local `/_design-system` e Agent Skills locais em `.agents/skills/`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E), **5A (Frontend Foundation & Design System)** e **5B (Home Editorial)** concluídas (layout público reutilizável `layouts/app.blade.php`, header sticky, menu mobile drawer, modal de busca rápida, gaveta do carrinho com dados reais do `CartService`, `<x-product-card />` 4:5 com fallback `A.925` e as 7 seções editoriais integradas aos dados reais). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 

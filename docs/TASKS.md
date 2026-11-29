@@ -41,8 +41,8 @@
     - [x] Revisar e instalar no escopo do workspace (`.agents/skills/` + `skills-lock.json`) as 7 Agent Skills de `emilkowalski/skills` (`emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `review-animations`, `mobile-native`, `break-ui`) e registrar diretrizes seletivas em `AGENTS.md`.
     - [x] Instalar `alpinejs` e `gsap` via npm, configurar carregamento otimizado de `Playfair Display` + `Inter` no Vite (`laravel-vite-plugin/fonts`), tokens centralizados via Tailwind CSS v4 `@theme` (`resources/css/app.css`), `resources/js/animations.js` (`ScrollTrigger` + `prefers-reduced-motion`) e `resources/js/app.js` (Alpine.js somente UI).
     - [x] Criar componentes Blade reutilizáveis (`resources/views/components/ui/*`), `docs/DESIGN-SYSTEM.md` e showcase visual exclusivo de `local`/`testing` (`/_design-system`, `404` em produção) com stress test (`break-ui`).
-  - [ ] **Fase 5B — Home Editorial**
-    - [ ] Implementar `layouts/app.blade.php`, componentes da Home (`components/sections/*`, `components/product-card.blade.php`) e interatividade Alpine.js (Menu Mobile Drawer, Modal de Busca Rápida e Gaveta do Carrinho) seguindo `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
+  - [x] **Fase 5B — Home Editorial**
+    - [x] Implementar `layouts/app.blade.php`, componentes da Home (`components/sections/*`, `components/product-card.blade.php`) e interatividade Alpine.js (Menu Mobile Drawer, Modal de Busca Rápida e Gaveta do Carrinho) seguindo `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
   - [ ] **Fase 5C — Catálogo e Detalhe de Produto**
     - [ ] Aplicar o Design System editorial nas páginas de catálogo (`/produtos`), filtros/busca rápida e detalhe do produto (`/produtos/{slug}`) com seletor de numeração/variação e disponibilidade real.
   - [ ] **Fase 5D — Carrinho, Checkout e Conta do Cliente**

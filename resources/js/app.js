@@ -2,7 +2,7 @@ import Alpine from 'alpinejs';
 import { initEditorialAnimations } from './animations';
 
 /**
- * Alpine.js controla exclusivamente estado efêmero de interface (drawers, modais e filtros visuais).
+ * Alpine.js controla exclusivamente estado efêmero de interface (drawers, modais e toggles visuais).
  * Regras de negócio, estoque, preços e totais são sempre calculados e validados no back-end Laravel.
  */
 Alpine.data('storeUi', () => ({
@@ -24,6 +24,9 @@ Alpine.data('storeUi', () => ({
     openSearch() {
         this.closeAll();
         this.searchOpen = true;
+        this.$nextTick(() => {
+            this.$refs.quickSearchInput?.focus();
+        });
     },
 
     openCartDrawer() {

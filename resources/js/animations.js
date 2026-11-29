@@ -5,11 +5,12 @@ gsap.registerPlugin(ScrollTrigger);
 
 /**
  * Inicializa as animações editoriais da loja A. Pratas 925.
- * Regras obrigatórias (AGENTS.md / LANDING-PAGE-SPEC.md):
- * - Respeita `prefers-reduced-motion: reduce` (nenhuma animação executada).
- * - Anima exclusivamente `opacity` e `transform` (`y`, `scale`).
- * - Sem `pin` e sem scroll-jacking em qualquer viewport.
- * - Sem JS, todo o conteúdo permanece imediatamente visível (progressive enhancement).
+ * Regras obrigatórias (AGENTS.md / LANDING-PAGE-SPEC.md / review-animations):
+ * - Respeita `prefers-reduced-motion: reduce` (colapsa movimento e atrasos).
+ * - Anima exclusivamente `opacity` e `transform` (`y`, `scale`), sem `pin` nem scroll-jacking.
+ * - Coreografia intencional: Lead (título) -> Support (subtítulo/CTAs) -> Decoration (fade-only),
+ *   sem atrasar cliques ou bloquear interação.
+ * - Sem JS, todo o conteúdo permanece 100% visível (progressive enhancement).
  */
 export function initEditorialAnimations() {
     if (typeof window === 'undefined') {
@@ -22,34 +23,59 @@ export function initEditorialAnimations() {
     }
 
     return gsap.context(() => {
+        const heroEyebrow = document.querySelector('[data-anim="hero-eyebrow"]');
+        const heroLead = document.querySelector('[data-anim="hero-lead"]');
+        const heroSupport = gsap.utils.toArray('[data-anim="hero-support"]');
         const heroStaggerItems = gsap.utils.toArray('[data-anim="hero-stagger"]');
-        if (heroStaggerItems.length > 0) {
-            gsap.from(heroStaggerItems, {
-                y: 20,
-                opacity: 0,
-                duration: 0.65,
-                stagger: 0.08,
-                ease: 'power3.out',
-                clearProps: 'transform,opacity',
-            });
-        }
-
         const heroMedia = gsap.utils.toArray('[data-anim="hero-media"]');
-        if (heroMedia.length > 0) {
-            gsap.from(heroMedia, {
-                scale: 1.03,
-                opacity: 0,
-                duration: 0.75,
-                ease: 'power2.out',
-                clearProps: 'transform,opacity',
+
+        if (heroLead || heroEyebrow || heroSupport.length > 0) {
+            const tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'transform,opacity' } });
+
+            if (heroEyebrow) {
+                tl.from(heroEyebrow, { opacity: 0, duration: 0.45 }, 0);
+            }
+
+            if (heroLead) {
+                tl.from(heroLead, { y: 16, opacity: 0, duration: 0.62 }, 0);
+            }
+
+            heroSupport.forEach((el, idx) => {
+                const offset = idx === 0 ? 0.07 : 0.13 + (idx - 1) * 0.05;
+                tl.from(el, { y: 10, opacity: 0, duration: 0.52 }, offset);
             });
+
+            if (heroMedia.length > 0) {
+                tl.from(heroMedia, { scale: 1.025, opacity: 0, duration: 0.7, ease: 'power2.out' }, 0.04);
+            }
+        } else {
+            if (heroStaggerItems.length > 0) {
+                gsap.from(heroStaggerItems, {
+                    y: 18,
+                    opacity: 0,
+                    duration: 0.62,
+                    stagger: 0.07,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity',
+                });
+            }
+
+            if (heroMedia.length > 0) {
+                gsap.from(heroMedia, {
+                    scale: 1.025,
+                    opacity: 0,
+                    duration: 0.7,
+                    ease: 'power2.out',
+                    clearProps: 'transform,opacity',
+                });
+            }
         }
 
         gsap.utils.toArray('[data-anim="reveal-up"]').forEach((element) => {
             gsap.from(element, {
-                y: 16,
+                y: 14,
                 opacity: 0,
-                duration: 0.55,
+                duration: 0.52,
                 ease: 'power2.out',
                 clearProps: 'transform,opacity',
                 scrollTrigger: {
@@ -67,10 +93,10 @@ export function initEditorialAnimations() {
             }
 
             gsap.from(items, {
-                y: 16,
+                y: 14,
                 opacity: 0,
-                duration: 0.55,
-                stagger: 0.06,
+                duration: 0.5,
+                stagger: { amount: Math.min(0.28, items.length * 0.055), ease: 'power1.out' },
                 ease: 'power2.out',
                 clearProps: 'transform,opacity',
                 scrollTrigger: {

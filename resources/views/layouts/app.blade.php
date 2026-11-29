@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#FAFAFA">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="description" content="@yield('meta_description', 'A. Pratas 925 — Joias em Prata 925 legítima com estoque real por numeração e Frete Grátis para Todo o Brasil.')">
+    <meta property="og:title" content="@yield('title', 'A. Pratas 925 — Prata 925 Legítima')">
+    <meta property="og:description" content="@yield('meta_description', 'Joias autorais e atemporais em Prata 925 legítima com Frete Grátis para Todo o Brasil.')">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <title>@yield('title', 'A. Pratas 925 — Prata 925 Legítima')</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body
+    x-data="storeUi"
+    @keydown.escape.window="closeAll()"
+    :class="hasOverlayOpen ? 'overflow-hidden' : ''"
+    class="flex min-h-dvh flex-col bg-alabaster text-ink antialiased"
+>
+    <a
+        href="#main-content"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-[4px] focus:bg-ink focus:px-4 focus:py-2.5 focus:text-xs focus:font-medium focus:uppercase focus:tracking-[0.14em] focus:text-surface"
+    >
+        Pular para o conteúdo principal
+    </a>
+
+    <x-sections.announcement-bar :store-settings="$storeSettings ?? null" />
+
+    <x-sections.header
+        :categories="$categories ?? collect()"
+        :cart-summary="$cartSummary ?? []"
+        :whatsapp-url="$whatsappConciergeUrl ?? null"
+    />
+
+    <main id="main-content" class="flex-1">
+        @if (session('status'))
+            <div class="editorial-container pt-6">
+                <x-ui.alert variant="success">
+                    {{ session('status') }}
+                </x-ui.alert>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="editorial-container pt-6">
+                <x-ui.validation-summary />
+            </div>
+        @endif
+
+        @yield('content')
+    </main>
+
+    <x-sections.footer
+        :categories="$categories ?? collect()"
+        :store-settings="$storeSettings ?? null"
+        :whatsapp-url="$whatsappConciergeUrl ?? null"
+        :mercado-pago-enabled="$mercadoPagoEnabled ?? false"
+    />
+</body>
+</html>
