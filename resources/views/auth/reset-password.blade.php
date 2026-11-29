@@ -3,33 +3,56 @@
 @section('title', 'Redefinir senha — A. Pratas 925')
 
 @section('content')
-    <h1 class="mb-4 text-lg font-medium">Redefinir senha</h1>
+    <header class="mb-6 space-y-1.5">
+        <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-graphite">
+            Nova Senha
+        </p>
+        <h1 class="font-display text-2xl font-normal text-ink">
+            Redefinir senha
+        </h1>
+        <p class="text-sm text-graphite">
+            Defina uma nova senha segura para acessar sua conta.
+        </p>
+    </header>
 
     <form method="POST" action="{{ route('password.store') }}" class="space-y-4">
         @csrf
 
         <input type="hidden" name="token" value="{{ $token }}">
 
-        <div>
-            <label for="email" class="mb-1 block text-sm font-medium">E-mail</label>
-            <input id="email" name="email" type="email" value="{{ old('email', $email) }}" required autofocus autocomplete="email"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="email"
+            id="email"
+            type="email"
+            label="E-mail"
+            :value="$email"
+            required
+            autofocus
+            autocomplete="email"
+            inputmode="email"
+        />
 
-        <div>
-            <label for="password" class="mb-1 block text-sm font-medium">Nova senha</label>
-            <input id="password" name="password" type="password" required autocomplete="new-password"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="password"
+            id="password"
+            type="password"
+            label="Nova senha"
+            hint="Mínimo de 8 caracteres com letras e números."
+            required
+            autocomplete="new-password"
+        />
 
-        <div>
-            <label for="password_confirmation" class="mb-1 block text-sm font-medium">Confirmar nova senha</label>
-            <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="password_confirmation"
+            id="password_confirmation"
+            type="password"
+            label="Confirmar nova senha"
+            required
+            autocomplete="new-password"
+        />
 
-        <button type="submit" class="w-full rounded bg-[#141414] px-4 py-2.5 text-sm font-medium text-white">
+        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true">
             Redefinir senha
-        </button>
+        </x-ui.button>
     </form>
 @endsection

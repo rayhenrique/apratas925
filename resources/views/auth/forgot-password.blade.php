@@ -3,26 +3,43 @@
 @section('title', 'Recuperar senha — A. Pratas 925')
 
 @section('content')
-    <h1 class="mb-2 text-lg font-medium">Recuperar senha</h1>
-    <p class="mb-4 text-sm text-[#52525B]">
-        Informe seu e-mail para receber o link de redefinição.
-    </p>
+    <header class="mb-6 space-y-1.5">
+        <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-graphite">
+            Recuperação de Acesso
+        </p>
+        <h1 class="font-display text-2xl font-normal text-ink">
+            Recuperar senha
+        </h1>
+        <p class="text-sm leading-relaxed text-graphite">
+            Informe o e-mail cadastrado para receber o link de redefinição.
+        </p>
+    </header>
 
     <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
         @csrf
 
-        <div>
-            <label for="email" class="mb-1 block text-sm font-medium">E-mail</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus autocomplete="email"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="email"
+            id="email"
+            type="email"
+            label="E-mail"
+            required
+            autofocus
+            autocomplete="email"
+            inputmode="email"
+        />
 
-        <button type="submit" class="w-full rounded bg-[#141414] px-4 py-2.5 text-sm font-medium text-white">
+        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true">
             Enviar link de redefinição
-        </button>
+        </x-ui.button>
     </form>
 
-    <p class="mt-4 text-center text-sm text-[#52525B]">
-        <a href="{{ route('login') }}" class="font-medium text-[#141414] underline">Voltar para o login</a>
+    <p class="mt-6 border-t border-divider pt-5 text-center text-sm text-graphite">
+        <a
+            href="{{ route('login') }}"
+            class="inline-flex min-h-[44px] items-center font-medium text-ink underline decoration-silver underline-offset-4 hover:decoration-ink"
+        >
+            Voltar para o login
+        </a>
     </p>
 @endsection

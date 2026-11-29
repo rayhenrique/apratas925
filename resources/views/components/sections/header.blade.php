@@ -6,8 +6,10 @@
 
 @php
     $itemsCount = (int) ($cartSummary['items_count'] ?? 0);
+    $distinctItemsCount = (int) ($cartSummary['distinct_items_count'] ?? 0);
     $cartItems = is_array($cartSummary['items'] ?? null) ? $cartSummary['items'] : [];
     $cartWarnings = is_array($cartSummary['warnings'] ?? null) ? $cartSummary['warnings'] : [];
+    $hasBlockingIssues = (bool) ($cartSummary['has_blocking_issues'] ?? false);
     $canCheckout = (bool) ($cartSummary['can_checkout'] ?? false);
     $subtotalAmount = (string) ($cartSummary['subtotal_amount'] ?? '0.00');
     $totalAmount = (string) ($cartSummary['total_amount'] ?? '0.00');
@@ -378,18 +380,33 @@
 
             @forelse ($cartItems as $item)
                 <article class="flex items-start justify-between gap-3 border-b border-divider py-4 first:pt-0">
-                    <div class="min-w-0 flex-1 space-y-1">
-                        <p class="font-display text-sm text-ink break-words">{{ $item['product_name'] }}</p>
-                        <p class="text-xs text-graphite">
-                            {{ $item['variant_label'] }} · Qtd: <span class="price-tabular">{{ $item['quantity'] }}</span>
-                        </p>
-                        @if (! empty($item['issue_message']))
-                            <p class="text-xs text-status-soldout">{{ $item['issue_message'] }}</p>
-                        @endif
+                    <div class="flex min-w-0 flex-1 items-start gap-3">
+                        <div class="w-12 shrink-0">
+                            <x-ui.product-media
+                                :src="$item['image_url'] ?? null"
+                                :alt="$item['product_name']"
+                            />
+                        </div>
+
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <p class="font-display text-sm text-ink break-words">{{ $item['product_name'] }}</p>
+                            <p class="text-xs text-graphite">
+                                {{ $item['variant_label'] }} · Qtd: <span class="price-tabular">{{ $item['quantity'] }}</span>
+                            </p>
+                            @if (! empty($item['issue_message']))
+                                <p class="text-xs text-status-soldout">{{ $item['issue_message'] }}</p>
+                            @endif
+                        </div>
                     </div>
 
                     <div class="shrink-0 text-right">
-                        <x-ui.price :amount="$item['line_total']" size="sm" />
+                        @if ($item['is_available'])
+                            <x-ui.price :amount="$item['line_total']" size="sm" />
+                        @else
+                            <span class="text-[11px] font-medium uppercase tracking-[0.1em] text-status-soldout">
+                                Indisponível
+                            </span>
+                        @endif
                         <form method="POST" action="{{ route('cart.items.destroy', $item['variant_id']) }}" class="mt-1">
                             @csrf
                             @method('DELETE')
@@ -419,20 +436,35 @@
         </div>
 
         <div class="space-y-3 border-t border-divider bg-linen p-5">
-            <div class="space-y-1.5 text-sm">
-                <div class="flex items-center justify-between text-graphite">
-                    <span>Subtotal</span>
-                    <x-ui.price :amount="$subtotalAmount" size="sm" />
+            @if ($hasBlockingIssues && $distinctItemsCount > 0)
+                <div class="space-y-1.5 text-sm">
+                    <div class="flex items-center justify-between text-graphite">
+                        <span>Subtotal parcial (itens disponíveis)</span>
+                        <x-ui.price :amount="$subtotalAmount" size="sm" />
+                    </div>
+                    <div class="flex items-center justify-between border-t border-divider pt-2 text-ink">
+                        <span class="font-medium">Total final</span>
+                        <span class="text-xs font-medium uppercase tracking-[0.12em] text-status-soldout">
+                            Aguardando ajuste
+                        </span>
+                    </div>
                 </div>
-                <div class="flex items-center justify-between text-graphite">
-                    <span>Frete Nacional</span>
-                    <span class="text-xs font-medium uppercase tracking-[0.12em] text-status-available">Grátis (R$ 0,00)</span>
+            @else
+                <div class="space-y-1.5 text-sm">
+                    <div class="flex items-center justify-between text-graphite">
+                        <span>Subtotal</span>
+                        <x-ui.price :amount="$subtotalAmount" size="sm" />
+                    </div>
+                    <div class="flex items-center justify-between text-graphite">
+                        <span>Frete Nacional</span>
+                        <span class="text-xs font-medium uppercase tracking-[0.12em] text-status-available">Grátis (R$ 0,00)</span>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-divider pt-2 text-ink">
+                        <span class="font-medium">Total</span>
+                        <x-ui.price :amount="$totalAmount" size="md" />
+                    </div>
                 </div>
-                <div class="flex items-center justify-between border-t border-divider pt-2 text-ink">
-                    <span class="font-medium">Total</span>
-                    <x-ui.price :amount="$totalAmount" size="md" />
-                </div>
-            </div>
+            @endif
 
             <div class="grid gap-2 pt-1">
                 @if ($canCheckout)

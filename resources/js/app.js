@@ -163,6 +163,137 @@ Alpine.data('productDetail', (config = {}) => ({
     },
 }));
 
+Alpine.data('checkoutForm', (initial = {}) => ({
+    phone: initial.phone ?? '',
+    zip: initial.zip ?? '',
+    submitting: false,
+    _resetTimer: null,
+    _pageShowHandler: null,
+
+    init() {
+        this.phone = this.formatPhone(this.phone);
+        this.zip = this.formatZip(this.zip);
+        this._pageShowHandler = () => {
+            this.submitting = false;
+        };
+        window.addEventListener('pageshow', this._pageShowHandler);
+    },
+
+    destroy() {
+        if (this._pageShowHandler) {
+            window.removeEventListener('pageshow', this._pageShowHandler);
+        }
+        if (this._resetTimer) {
+            clearTimeout(this._resetTimer);
+        }
+    },
+
+    formatPhone(raw) {
+        let digits = String(raw ?? '').replace(/\D+/g, '');
+        if (digits.startsWith('55') && digits.length >= 12) {
+            digits = digits.slice(2);
+        }
+        digits = digits.slice(0, 11);
+
+        if (digits.length === 0) {
+            return '';
+        }
+        if (digits.length <= 2) {
+            return `(${digits}`;
+        }
+        if (digits.length <= 6) {
+            return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+        }
+        if (digits.length <= 10) {
+            return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+        }
+
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
+    },
+
+    formatZip(raw) {
+        const digits = String(raw ?? '').replace(/\D+/g, '').slice(0, 8);
+        if (digits.length <= 5) {
+            return digits;
+        }
+
+        return `${digits.slice(0, 5)}-${digits.slice(5, 8)}`;
+    },
+
+    handlePhoneInput(event) {
+        this.phone = this.formatPhone(event?.target?.value ?? '');
+        if (event?.target) {
+            event.target.value = this.phone;
+        }
+    },
+
+    handleZipInput(event) {
+        this.zip = this.formatZip(event?.target?.value ?? '');
+        if (event?.target) {
+            event.target.value = this.zip;
+        }
+    },
+
+    onSubmit(event) {
+        if (this.submitting) {
+            event.preventDefault();
+            return;
+        }
+
+        if (typeof event.target?.checkValidity === 'function' && !event.target.checkValidity()) {
+            return;
+        }
+
+        this.submitting = true;
+        if (this._resetTimer) {
+            clearTimeout(this._resetTimer);
+        }
+        this._resetTimer = setTimeout(() => {
+            this.submitting = false;
+        }, 12000);
+    },
+}));
+
+Alpine.data('copyText', (value = null) => ({
+    copied: false,
+    failed: false,
+    _timer: null,
+
+    async copy() {
+        const target = value !== null && value !== undefined ? String(value) : window.location.href;
+        this.failed = false;
+
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(target);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = target;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                if (!ok) {
+                    throw new Error('copy-failed');
+                }
+            }
+
+            this.copied = true;
+            if (this._timer) {
+                clearTimeout(this._timer);
+            }
+            this._timer = setTimeout(() => {
+                this.copied = false;
+            }, 2500);
+        } catch {
+            this.failed = true;
+        }
+    },
+}));
+
 Alpine.data('dsShowcase', () => ({
     stressMode: false,
     demoDrawerOpen: false,

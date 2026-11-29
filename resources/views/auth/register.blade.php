@@ -1,50 +1,84 @@
 @extends('layouts.auth')
 
-@section('title', 'Cadastro — A. Pratas 925')
+@section('title', 'Criar conta — A. Pratas 925')
 
 @section('content')
-    <h1 class="mb-4 text-lg font-medium">Criar conta</h1>
+    <header class="mb-6 space-y-1.5">
+        <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-graphite">
+            Nova Conta
+        </p>
+        <h1 class="font-display text-2xl font-normal text-ink">
+            Criar conta
+        </h1>
+        <p class="text-sm text-graphite">
+            Salve seus pedidos e acompanhe entregas em um só lugar.
+        </p>
+    </header>
 
     <form method="POST" action="{{ route('register.store') }}" class="space-y-4">
         @csrf
 
-        <div>
-            <label for="name" class="mb-1 block text-sm font-medium">Nome completo</label>
-            <input id="name" name="name" type="text" value="{{ old('name') }}" required autofocus autocomplete="name"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="name"
+            id="name"
+            type="text"
+            label="Nome completo"
+            required
+            autofocus
+            autocomplete="name"
+        />
 
-        <div>
-            <label for="email" class="mb-1 block text-sm font-medium">E-mail</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="email"
+            id="email"
+            type="email"
+            label="E-mail"
+            required
+            autocomplete="email"
+            inputmode="email"
+        />
 
-        <div>
-            <label for="phone" class="mb-1 block text-sm font-medium">WhatsApp / Telefone (opcional)</label>
-            <input id="phone" name="phone" type="text" value="{{ old('phone') }}" autocomplete="tel"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="phone"
+            id="phone"
+            type="tel"
+            label="WhatsApp / Telefone (opcional)"
+            autocomplete="tel"
+            inputmode="tel"
+            placeholder="(11) 98888-7777"
+        />
 
-        <div>
-            <label for="password" class="mb-1 block text-sm font-medium">Senha</label>
-            <input id="password" name="password" type="password" required autocomplete="new-password"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="password"
+            id="password"
+            type="password"
+            label="Senha"
+            hint="Mínimo de 8 caracteres com letras e números."
+            required
+            autocomplete="new-password"
+        />
 
-        <div>
-            <label for="password_confirmation" class="mb-1 block text-sm font-medium">Confirmar senha</label>
-            <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password"
-                   class="w-full rounded border border-[#E8E6E1] px-3 py-2 text-sm">
-        </div>
+        <x-ui.input
+            name="password_confirmation"
+            id="password_confirmation"
+            type="password"
+            label="Confirmar senha"
+            required
+            autocomplete="new-password"
+        />
 
-        <button type="submit" class="w-full rounded bg-[#141414] px-4 py-2.5 text-sm font-medium text-white">
+        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true">
             Cadastrar
-        </button>
+        </x-ui.button>
     </form>
 
-    <p class="mt-4 text-center text-sm text-[#52525B]">
+    <p class="mt-6 border-t border-divider pt-5 text-center text-sm text-graphite">
         Já possui conta?
-        <a href="{{ route('login') }}" class="font-medium text-[#141414] underline">Entrar</a>
+        <a
+            href="{{ route('login') }}"
+            class="inline-flex min-h-[44px] items-center font-medium text-ink underline decoration-silver underline-offset-4 hover:decoration-ink"
+        >
+            Entrar
+        </a>
     </p>
 @endsection

@@ -14,6 +14,7 @@ use App\Policies\ProductImagePolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\ProductVariantPolicy;
 use App\Policies\StoreSettingPolicy;
+use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use RuntimeException;
@@ -59,6 +61,17 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ProductImage::class, ProductImagePolicy::class);
         Gate::policy(StoreSetting::class, StoreSettingPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
+
+        View::composer([
+            'layouts.app',
+            'layouts.checkout',
+            'layouts.auth',
+            'cart.index',
+            'checkout.index',
+            'orders.guest-show',
+            'account.orders.index',
+            'account.orders.show',
+        ], StorefrontLayoutComposer::class);
 
         Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());
 

@@ -5,11 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#FAFAFA">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="description" content="@yield('meta_description', 'A. Pratas 925 — Joias em Prata 925 legítima com estoque real por numeração e Frete Grátis para Todo o Brasil.')">
-    <meta property="og:title" content="@yield('title', 'A. Pratas 925 — Prata 925 Legítima')">
-    <meta property="og:description" content="@yield('meta_description', 'Joias autorais e atemporais em Prata 925 legítima com Frete Grátis para Todo o Brasil.')">
-    <meta property="og:type" content="website">
-    <meta property="og:locale" content="pt_BR">
+    @hasSection('sensitive')
+        <meta name="robots" content="noindex, nofollow">
+        <meta name="referrer" content="no-referrer">
+    @else
+        <meta name="description" content="@yield('meta_description', 'A. Pratas 925 — Joias em Prata 925 legítima com estoque real por numeração e Frete Grátis para Todo o Brasil.')">
+        <meta property="og:title" content="@yield('title', 'A. Pratas 925 — Prata 925 Legítima')">
+        <meta property="og:description" content="@yield('meta_description', 'Joias autorais e atemporais em Prata 925 legítima com Frete Grátis para Todo o Brasil.')">
+        <meta property="og:type" content="website">
+        <meta property="og:locale" content="pt_BR">
+    @endif
     <title>@yield('title', 'A. Pratas 925 — Prata 925 Legítima')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
