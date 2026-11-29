@@ -26,7 +26,7 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
 - **Decisão:** Centralizar configurações da loja em `config/store.php` (lendo variáveis de `.env`), manter `CHECKOUT_MERCADO_PAGO_ENABLED=false` e `CHECKOUT_WHATSAPP_ENABLED=true`, e reservar `config('services.mercadopago.*')` sem exigir credenciais nesta etapa.
 - **Justificativa:** Permite uso seguro de `php artisan config:cache` em produção e controla a habilitação futura do Mercado Pago sem alterações estruturais no banco.
 
-### AD-06 — Mercado Pago Postergado para a VPS (Estrutura de Banco Preservada)
+### AD-06 — Mercado Pago após homologação com o proprietário (estrutura de banco preservada)
 - **Decisão:** Manter integralmente no MySQL a tabela `payment_transactions`, o valor `'mercado_pago'` em `orders.checkout_channel` e `'pending_payment'` em `orders.status`. Não instalar SDK do Mercado Pago, não realizar chamadas HTTP externas e não exibir opções/promessas de pagamento online na interface da loja enquanto `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
 - **Justificativa:** Permite lançar e validar primeiro o fluxo enxuto via WhatsApp em ambiente local, mantendo o banco 100% pronto para a integração na VPS sem migrations destrutivas futuras.
 
@@ -111,7 +111,7 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
 
-Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_ENABLED` for ativado, permanecem pendentes:
+Na v0.4.0, o checkout é exclusivamente via WhatsApp e `CHECKOUT_MERCADO_PAGO_ENABLED` permanece desativada. A integração futura depende de homologação com o proprietário e inclui:
 - Instalação do SDK oficial ou cliente HTTP dedicado do Mercado Pago (`MercadoPagoService`).
 - Implementação da geração de cobrança PIX e Cartão + persistência em `payment_transactions`.
 - Implementação de `MercadoPagoWebhookController` com validação de assinatura (`MERCADO_PAGO_WEBHOOK_SECRET`), idempotência via `(gateway, provider_payment_id)` e atualização transacional de status/estoque.
@@ -124,4 +124,4 @@ Quando o projeto avançar para a implantação na VPS e `CHECKOUT_MERCADO_PAGO_E
 
 - **Fase 4 (4A a 4E):** Concluída (`AD-12` a `AD-16`; relatório completo em `docs/BACKEND-AUDIT.md`).
 - **Fase 5:** Implementação do design system editorial mobile-first em Blade + Tailwind CSS + Alpine.js (estado de UI) + GSAP (`ScrollTrigger` respeitando `prefers-reduced-motion`).
-- **Etapa VPS:** Configuração de Nginx (com sanitização de access logs), `TrustProxies` restrito, HTTPS, `cron` (`schedule:run`), SMTP transacional real e ativação do Mercado Pago (`CHECKOUT_MERCADO_PAGO_ENABLED=true`).
+- **Etapa VPS:** Configuração de Nginx com sanitização de logs de acesso, `TrustProxies` restrito, HTTPS, `cron` (`schedule:run`) e SMTP transacional.

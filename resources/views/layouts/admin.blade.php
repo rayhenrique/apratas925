@@ -358,6 +358,11 @@
 
             @yield('content')
         </main>
+        <footer class="border-t border-divider bg-surface">
+            <div class="mx-auto flex w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+                <x-ui.development-credit />
+            </div>
+        </footer>
     </div>
 
     {{-- Diálogo Acessível de Confirmação de Operações Críticas (SSR funciona sem JS) --}}

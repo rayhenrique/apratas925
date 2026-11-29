@@ -1,6 +1,6 @@
 # Deploy da A. Pratas 925 no CloudPanel
 
-A Hostinger hospeda `apratas925.com` em uma VPS compartilhada. A versão em uso é a `v0.3.1`, com 2.364 produtos importados e 2.074 fotos antes da recuperação seletiva. O proprietário opera as atualizações por tags estáveis e anotadas.
+A loja roda no CloudPanel. O proprietário opera as atualizações por tags estáveis e anotadas. Confirme a versão instalada no histórico administrativo ou com `git describe --tags --exact-match`.
 
 | Item | Valor |
 | --- | --- |
@@ -18,6 +18,7 @@ A Hostinger hospeda `apratas925.com` em uma VPS compartilhada. A versão em uso 
 - Confirme HTTPS, PHP-FPM 8.4 e o document root em `public`. Mantenha Varnish desativado enquanto sessões, sacola e CSRF dependerem das respostas dinâmicas.
 - Confirme Git, Bash, `flock`, utilitários GNU, Composer PHP/PHAR, cliente `mysqldump` compatível, Node 20.19+ na linha 20 ou Node 22.12+ e npm. O PHP precisa das extensões do projeto, XMLReader, cURL com certificados confiáveis e GD com JPEG, PNG e WebP.
 - Deixe `APP_ENV=production`, `APP_DEBUG=false` e `APP_MAINTENANCE_DRIVER=file`. Preserve `APP_KEY`, as credenciais vigentes e `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Use tabelas de cache próprias do site ou o cache em arquivo local.
+- Na v0.4.0, mantenha o checkout exclusivamente via WhatsApp. A ativação de Mercado Pago depende de homologação futura com o proprietário.
 - Com `CACHE_STORE=database`, mantenha as conexões de cache e de locks na conexão MySQL dedicada. `DB_CACHE_LOCK_TABLE` pode ficar ausente ou ser `cache_locks`. Quando a chave está ausente, o cache de configuração do Laravel pode mostrar `lock_table=null` e ainda usar a tabela `cache_locks`. Um valor vazio explícito não aciona esse padrão.
 - Mantenha `.env` no modo 600. Confirme a gravação pelo usuário do site em `storage/framework` e `bootstrap/cache` e a leitura dos assets públicos pelo Nginx. Corrija a propriedade ou permissão somente do caminho com problema.
 - Antes de confirmar, pare importações, workers ou outros escritores externos da loja e espere requisições e tarefas em andamento terminarem. A manutenção impede novas requisições da aplicação. Mantenha o backup fora do document root.
@@ -92,6 +93,15 @@ Para escolher a versão, use `bash deploy.sh vX.Y.Z` ou `bash deploy.sh vX.Y.Z -
 Quando o preflight falhar, a mensagem indica a configuração ou a verificação envolvida sem exibir os valores do `.env` nem erros brutos do MySQL. Se apontar divergência no cache de configuração, confira as variáveis e o cache da própria loja antes de tentar novamente. As correções em `main` chegam à VPS pela próxima tag anotada. O bootstrap continua usando o script contido na tag escolhida.
 
 Para aplicar, o script extrai a cópia da release escolhida em um repositório temporário privado e valida o objeto anotado, o SHA, a ancestralidade, os metadados da release, o conteúdo do script e sua sintaxe. A cópia mantém o bloqueio da operação e pede a confirmação interativa. Depois de confirmar, ela ativa a manutenção e grava o backup. Em seguida, busca exclusivamente a tag escolhida no repositório da loja, confere os SHAs, instala os lockfiles, compila o Vite e executa as migrations incrementais. Antes de liberar, valida o ambiente, as migrations, o manifesto Vite, o link das fotos e a versão. A recuperação de fotos tem operação separada.
+
+## Preparar uma futura mudança para repositório privado
+
+O fluxo atual usa o origin público por HTTPS. Antes de o proprietário mudar a visibilidade, prepare uma release de transição que aceite uma URL SSH exata e autorizada para o mesmo repositório.
+
+1. No usuário do site, gere um par SSH dedicado a este repositório. Mantenha a chave privada fora do checkout e do document root, com permissão `600`, dentro de `~/.ssh` com permissão `700`. Cadastre só a chave pública em **Settings → Deploy keys** e deixe **Allow write access** desmarcado. [Documentação do GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys).
+2. Configure um alias SSH exclusivo para o GitHub, com `IdentityFile`, `IdentitiesOnly yes`, `BatchMode yes` e verificação da chave do host. Confira a chave do host com as [impressões digitais oficiais](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints). Mantenha os valores reais no ambiente do operador.
+3. Na release de transição, use a mesma URL SSH validada para a checagem de `origin`, `git ls-remote`, o bootstrap manual e o `fetch` do repositório temporário. O `fetch` no checkout deve continuar limitado à tag confirmada. Mantenha as verificações de SHA, ancestralidade e tipo da tag, o bloqueio e a confirmação antes de gravar.
+4. Instale a release de transição pelo fluxo HTTPS vigente. Antes de mudar a visibilidade, teste a descoberta, a extração privada e o dry-run usando a chave somente leitura em ambiente isolado. Só então altere `origin` no servidor para a URL SSH aprovada e confirme o procedimento com o proprietário. Conserve um meio privado e autenticado de obter o script para futuras recuperações.
 
 ## Backup, falhas e recuperação operacional
 

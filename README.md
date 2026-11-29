@@ -1,155 +1,75 @@
-# A. Pratas 925 (`apratas925.com`)
+# A. Pratas 925
 
-E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
+**Loja virtual de joias em Prata 925, com vitrine editorial e atendimento pelo WhatsApp.**
 
-> **Estado atual do projeto.** O proprietário confirmou o deploy manual da v0.2.0 na Hostinger VPS com CloudPanel. A próxima atualização da VPS segue diretamente para a v0.3.1, com [seleção do catálogo WooCommerce e publicação em lote](docs/WOOCOMMERCE-IMPORT.md). Mercado Pago permanece desativado.
+[![Versão v0.4.0](https://img.shields.io/badge/vers%C3%A3o-v0.4.0-303036)](CHANGELOG.md)
+![PHP 8.4 · Laravel 13](https://img.shields.io/badge/PHP%208.4-Laravel%2013-52525b)
+![MySQL · Blade](https://img.shields.io/badge/MySQL-Blade-52525b)
+[![Software proprietário](https://img.shields.io/badge/software-propriet%C3%A1rio-303036)](LICENSE)
 
----
+A A. Pratas 925 reúne catálogo, sacola e gestão de pedidos em uma plataforma feita para vender joias em Prata 925 por unidade, com preço fixo. A cliente escolhe a peça e a variação na loja. A equipe acompanha estoque, pedidos e entregas em um painel administrativo.
 
-## Pré-requisitos Locais (Windows)
+## O que a loja oferece
 
-- **PHP 8.4.x** (ex.: `C:\wamp64\bin\php\php8.4.15\php.exe`) com extensões padrão do Laravel + `pdo_mysql`, `mbstring`, `openssl`, `intl`, `curl`, `gd`, `zip`, `fileinfo`
-- **Composer** (`composer.phar`)
-- **MySQL 8.0+** (testado com **MySQL 8.4.7** na porta `3306`)
-- **Node.js** e **npm**
-- **Git**
+- Vitrine responsiva, coleções, busca, filtros e galerias de fotografias.
+- Variações por tamanho ou modelo, preço por unidade e estoque controlado no servidor.
+- Sacola, criação do pedido, reserva temporária de estoque e acompanhamento por link.
+- Administração de categorias, fotos, variações, estoque, pagamentos confirmados pela equipe e expedição.
+- Seleção do catálogo antigo WooCommerce, revisão de inconsistências e publicação em lote.
+- Atualizações por tags estáveis, com simulação, confirmação e cópia de segurança.
 
----
+## Como funciona a compra
 
-## Instalação e Configuração Local (Windows / PowerShell)
+A cliente coloca as joias na sacola e envia o pedido pela loja. O sistema valida os itens, registra o pedido e reserva o estoque. A cliente segue para o WhatsApp para combinar o pagamento e concluir o atendimento. A equipe confirma o pagamento e registra o envio pelo painel. Na v0.4.0, o checkout funciona exclusivamente pelo WhatsApp. A integração com Mercado Pago segue prevista para depois da homologação com o proprietário.
 
-### 1. Selecionar PHP 8.4 na sessão do terminal (sem alterar PATH global)
+## Capturas da aplicação
 
-```powershell
-$env:PATH = "C:\wamp64\bin\php\php8.4.15;C:\wamp64\bin\mysql\mysql8.4.7\bin;$env:PATH"
-php -v
-```
+Capturas da aplicação em execução em um ambiente demonstrativo isolado, sem dados pessoais, pedidos ou catálogo de produção.
 
-### 2. Instalar dependências PHP e JavaScript
+| Vitrine da loja | Central de Ajuda administrativa |
+| --- | --- |
+| ![Vitrine da A. Pratas 925 na tela inicial](docs/screenshots/vitrine.webp) | ![Central de Ajuda da A. Pratas 925 em uma sessão demonstrativa](docs/screenshots/ajuda-administrativa.webp) |
 
-```powershell
-composer install
-npm install
-```
+## Arquitetura
 
-### 3. Provisionar bancos e usuários dedicados no MySQL 8.4+
+Laravel 13 e PHP 8.4 renderizam a interface no servidor com Blade. O MySQL armazena os dados da operação. Os serviços de domínio concentram as regras de venda, estoque e pedidos. Requisições validadas e políticas de autorização protegem as ações administrativas. Tailwind CSS v4 mantém o sistema visual, Alpine.js cuida do estado das interações, GSAP anima a vitrine e Vite gera os arquivos do frontend.
 
-Crie os dois bancos (`apratas925` e `apratas925_testing`) em `utf8mb4_unicode_ci` e dois usuários dedicados (`apratas925_app` e `apratas925_test`) com senhas fortes distintas e privilégios restritos exclusivamente ao respectivo banco.
+| Caminho | Responsabilidade |
+| --- | --- |
+| `app/` | Domínio, serviços, modelos, políticas e controladores |
+| `database/` | Esquema versionado e dados de desenvolvimento |
+| `resources/` | Telas Blade, estilos, interações e novidades administrativas |
+| `routes/` | Rotas da loja e do painel |
+| `tests/` | Testes automatizados da aplicação e do deploy |
+| `docs/` | Arquitetura, operação e evolução do projeto |
 
-### 4. Configurar arquivos de ambiente
+## Documentação
 
-```powershell
-Copy-Item .env.example .env
-Copy-Item .env.testing.example .env.testing
-php artisan key:generate
-php artisan storage:link
-```
+- [Implantação e atualizações](DEPLOY.md)
+- [Importação e revisão do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md)
+- [Decisões de arquitetura](docs/ARCHITECTURE-DECISIONS.md)
+- [Esquema do banco](docs/DATABASE-SCHEMA.md)
+- [Sistema de design](docs/DESIGN-SYSTEM.md)
+- [Roadmap completo](docs/TASKS.md) e [histórico técnico](CHANGELOG.md)
+- [Regras de colaboração e validação](AGENTS.md)
 
-Preencha em `.env` e `.env.testing`:
-- `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (usando os usuários dedicados correspondentes)
-- `ADMIN_SEED_PASSWORD` (mínimo 12 caracteres, forte e não previsível)
-- `STORE_WHATSAPP_NUMBER` e `STORE_SEED_DEMO_CATALOG=true` (apenas no `.env` local, se desejar catálogo demonstrativo)
+### Desenvolvimento local
 
-### 5. Executar migrations, seeders e build de assets
+Use PHP 8.4, MySQL 8, Composer e Node.js compatível com o Vite. Instale as dependências com `composer install` e `npm ci`. Configure os ambientes local e de testes a partir de [.env.example](.env.example) e [.env.testing.example](.env.testing.example), com bancos e usuários dedicados distintos. Em uma instalação local nova, gere a chave com `php artisan key:generate`, aplique `php artisan migrate` e execute `npm run build`. Inicie a aplicação com `php artisan serve`.
 
-```powershell
-php artisan migrate
-php artisan db:seed
-npm run build
-```
+Prepare o esquema de testes com `php artisan migrate --env=testing` e rode `php artisan test`. No painel autenticado ficam o Manual do Sistema, a Central de Ajuda e o Histórico de Versões.
 
----
+## Roadmap
 
-## Executando os Testes Automatizados
+| Etapa | Status |
+| --- | --- |
+| Loja, pedidos, catálogo WooCommerce e publicação em lote | Entregues |
+| v0.4.0 · Identidade institucional e operação por releases | Entregue |
+| Mercado Pago | Previsto após homologação com o proprietário |
+| v1.0.0 · Homologação final e lançamento comercial | Em planejamento |
 
-Os testes rodam exclusivamente contra `apratas925_testing` (com proteção automática em `tests/TestCase.php` e `app/Providers/AppServiceProvider.php` para impedir operações destrutivas em `apratas925`).
+## Créditos e propriedade intelectual
 
-```powershell
-php artisan migrate:fresh --env=testing
-php artisan test
-```
+[Desenvolvido por KL Tecnologia](https://kltecnologia.com)
 
----
-
-## Iniciar e Parar os Servidores Locais
-
-### Iniciar aplicação e bundler Vite
-
-Em dois terminais PowerShell (com o `$env:PATH` apontando para PHP 8.4.15):
-
-```powershell
-# Terminal 1 — Servidor HTTP Laravel
-php artisan serve --host=127.0.0.1 --port=8000
-```
-
-```powershell
-# Terminal 2 — Vite (hot reload em desenvolvimento)
-npm run dev
-```
-
-Acesse no navegador: `http://127.0.0.1:8000`
-
-### Parar os servidores
-
-- Pressione `Ctrl + C` em cada terminal em execução, ou finalize os processos pelo ID (`Stop-Process -Id <PID>`).
-
----
-
-## Rotas Principais da Aplicação
-
-- **Loja, Ajuda, SEO e Sacola:** `/`, `/produtos` (`?q=&categoria=&ordenar=`), `/produtos/{slug}`, `/ajuda` (`?q=&assunto=`), `/sitemap.xml`, `/carrinho`, `/carrinho/itens` (`POST`/`PATCH`/`DELETE`), `/carrinho` (`DELETE`)
-- **Checkout e Acompanhamento Visitante:** `/checkout` (`GET`/`POST`), `/pedidos/acompanhar/{token}` (`GET`, token de 256 bits válido por `ORDER_GUEST_TOKEN_TTL_DAYS=30`)
-- **Públicas (`guest`):** `/login`, `/cadastro`, `/esqueci-minha-senha`, `/redefinir-senha/{token}`
-- **Autenticadas (`auth`):** `/logout` (`POST`), `/minha-conta/pedidos`, `/minha-conta/pedidos/{order}` (protegida por `OrderPolicy`)
-- **Administrativas (`auth` + `admin`):** `/admin`, `/admin/categorias`, `/admin/produtos`, `/admin/variacoes`, `/admin/pedidos`, `/admin/configuracoes`, `/admin/ajuda`, `/admin/manual`, `/admin/versoes` (`EnsureUserIsAdmin` + Policies)
-- **Provisionamento CLI de Administrador (Compatível com Produção):** `php artisan app:create-admin` (interativo e seguro; `AdminUserSeeder` permanece restrito a ambientes não produtivos).
-- **Recuperação de senha local:** os links de redefinição são registrados em `storage/logs/laravel.log` (`MAIL_MAILER=log`); envio via SMTP real é configurado no deploy conforme [`DEPLOY.md`](DEPLOY.md).
-
----
-
-## Roadmap Resumido
-
-- **[x] Fases 1–6:** MVP local homologado (`v0.1.0-mvp-local`).
-- **[x] Fase 7:** Central de Ajuda, Manual do Sistema, Controle de Versões (`v0.2.0`) e [`DEPLOY.md`](DEPLOY.md).
-- **[x] Fase 8:** Deploy manual da v0.2.0 confirmado pelo proprietário. As verificações operacionais pendentes constam no [roteiro](docs/TASKS.md).
-- **[x] v0.3.0:** Importador WooCommerce publicado no GitHub.
-- **[x] v0.3.1:** [Seleção e publicação do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md). A atualização, a importação e a publicação em produção ficam a cargo do proprietário.
-- **[ ] Fase 9:** Integração Mercado Pago na VPS (PIX e Cartão em Sandbox -> Produção).
-- **[ ] Fase 10:** Homologação física (Android/iOS e WebViews Instagram/WhatsApp), acervo fotográfico definitivo e lançamento.
-
----
-
-## Expiração Automática de Reservas de Pedidos (Fase 4B)
-
-Pedidos criados via WhatsApp reservam estoque imediatamente pelo prazo definido em `ORDER_RESERVATION_HOURS` (padrão `24` horas). Reservas vencidas sem confirmação são canceladas em lotes pelo comando `orders:expire-reservations`, restaurando o estoque exatamente uma vez.
-
-### Execução manual ou contínua em ambiente local
-
-```powershell
-# Executar expiração sob demanda
-php artisan orders:expire-reservations
-
-# Manter o agendador rodando localmente a cada minuto
-php artisan schedule:work
-```
-
-### Implantação e Operação em Produção (VPS)
-
-Todas as instruções de primeira implantação, agendamento do `schedule:run` no CloudPanel, sanitização de logs no Nginx, `TrustProxies`, backup com teste de restauração, atualização por tags Git e rollback estão consolidadas no guia único **[`DEPLOY.md`](DEPLOY.md)** (junto ao modelo **[`.env.production.example`](.env.production.example)**).
-
----
-
-## Documentação do Projeto
-
-- [`DEPLOY.md`](DEPLOY.md) — Guia operacional único de deploy, segurança, backup e atualizações na VPS (Hostinger + CloudPanel)
-- [`CHANGELOG.md`](CHANGELOG.md) — Histórico técnico de alterações por versão SemVer
-- [`AGENTS.md`](AGENTS.md) — Regras obrigatórias de arquitetura, segurança e versionamento
-- [`docs/PRD.md`](docs/PRD.md) — Requisitos funcionais e regras de negócio
-- [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) — Escopo do MVP
-- [`docs/DATABASE-SCHEMA.md`](docs/DATABASE-SCHEMA.md) — Especificação das tabelas, FKs e índices
-- [`docs/ARCHITECTURE-DECISIONS.md`](docs/ARCHITECTURE-DECISIONS.md) — Decisões técnicas aprovadas e pendências
-- [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) — Auditoria de segurança, concorrência e integridade (Fase 4E)
-- [`docs/FRONTEND-AUDIT.md`](docs/FRONTEND-AUDIT.md) — Auditoria visual, mobile, acessibilidade e motion (Fase 5F)
-- [`docs/RELEASE-READINESS.md`](docs/RELEASE-READINESS.md) — Matriz de homologação final do MVP local (`v0.1.0-mvp-local`)
-- [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — Tokens, tipografia, componentes Blade e motion (Fase 5A)
-- [`docs/TASKS.md`](docs/TASKS.md) — Roadmap consolidado do projeto
+O código próprio da aplicação é software proprietário. Valem os direitos do cliente previstos em contrato, os direitos assegurados pela legislação e os termos aplicáveis do GitHub. Componentes de terceiros mantêm seus próprios avisos e licenças. Consulte a [licença do projeto](LICENSE) e as [atribuições de terceiros](docs/THIRD-PARTY.md).

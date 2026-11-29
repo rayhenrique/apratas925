@@ -1,10 +1,10 @@
 # Cursor / AI IDE Rules — A. Pratas 925 (Laravel + MySQL)
 
 ## Stack e Padrões
-- Utilize **PHP 8.4** (mínimo 8.2+ compatível), **Laravel (última versão estável)** e **MySQL 8.0+**.
+- Utilize **PHP 8.4**, **Laravel 13** e **MySQL 8.0+**, conforme os requisitos do projeto.
 - Siga o padrão **PSR-12** e convenções do Laravel (`snake_case` em tabelas no plural e colunas, `PascalCase` em Models/Services/Policies/Requests, `camelCase` em métodos e variáveis).
 - Interface com **Blade + Tailwind CSS + Alpine.js + GSAP (ScrollTrigger)**, seguindo o design editorial minimalista mobile-first definido em `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
-- Consulte `docs/ARCHITECTURE-DECISIONS.md` para decisões arquiteturais vigentes, feature flags (`CHECKOUT_MERCADO_PAGO_ENABLED=false` no ambiente local até a etapa da VPS) e `store_settings` como fonte de verdade em runtime.
+- Consulte `docs/ARCHITECTURE-DECISIONS.md` para decisões arquiteturais vigentes e use `store_settings` como fonte de verdade em runtime. Na v0.4.0, o checkout é exclusivamente via WhatsApp. Preserve `CHECKOUT_MERCADO_PAGO_ENABLED=false` e a base da futura integração até homologação com o proprietário.
 
 ## Regras Arquiteturais Obrigatórias
 - **Nunca coloque lógica de negócios pesada nem queries Eloquent dentro de rotas ou views Blade.**
@@ -33,6 +33,8 @@
 - **Precedência obrigatória:** `AGENTS.md`, `docs/LANDING-PAGE-SPEC.md`, `docs/IMPLEMENTATION-PROMPT.md`, `docs/DESIGN-SYSTEM.md` e `docs/ARCHITECTURE-DECISIONS.md` sempre prevalecem sobre recomendações externas. Nunca introduza React, Vue, Framer Motion ou bibliotecas externas de UI; preserve estritamente Laravel SSR + Blade + Tailwind CSS v4 + Alpine.js (somente estado de UI) + GSAP (ScrollTrigger).
 
 ## Regras Permanentes de Versionamento e Publicação
+- Preserve o crédito institucional “Desenvolvido por KL Tecnologia” com link para `https://kltecnologia.com`. Respeite o `LICENSE`, os direitos contratuais do cliente e os avisos de terceiros em `docs/THIRD-PARTY.md`.
+- Use somente capturas demonstrativas sanitizadas e parâmetros genéricos na documentação pública. Mantenha endereços de infraestrutura, credenciais, backups, catálogo bruto e relatórios privados fora do Git.
 - Toda publicação oficial deve possuir uma versão **SemVer** válida e uma **tag Git anotada** correspondente (ex.: `v0.2.0`).
 - Atualize obrigatoriamente `resources/releases.json` e `CHANGELOG.md` antes de qualquer nova publicação/tag.
 - Em `resources/releases.json`, descreva sempre **benefícios operacionais práticos em `pt-BR`** voltados ao proprietário da loja e usuários comuns do painel.

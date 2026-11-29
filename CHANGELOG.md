@@ -7,6 +7,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [v0.4.0] - 2026-11-29
+
+- Adiciona o crédito institucional da KL Tecnologia à vitrine, ao painel e aos guias administrativos.
+- Reformula a apresentação do repositório, documenta os termos do software proprietário e mantém as licenças de terceiros.
+- Consolida a descoberta de tags estáveis anotadas, o bootstrap privado e a compatibilidade do cache de locks do Laravel no deploy. Documenta a futura migração para uma chave SSH de leitura.
+- Mantém o checkout exclusivamente via WhatsApp. A integração Mercado Pago fica prevista para depois da homologação com o proprietário.
+
 ## [v0.3.2] - 2026-11-29
 
 - Corrige o dimensionamento intrínseco da grade do destaque na Home em telas estreitas.

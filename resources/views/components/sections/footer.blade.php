@@ -149,9 +149,10 @@
         </div>
 
         <div class="mt-12 flex flex-col gap-3 border-t border-divider pt-6 text-xs text-graphite sm:flex-row sm:items-center sm:justify-between">
-            <p>
-                &copy; {{ now()->year }} A. Pratas 925. Todos os direitos reservados.
-            </p>
+            <div>
+                <p>&copy; {{ now()->year }} A. Pratas 925. Todos os direitos reservados.</p>
+                <x-ui.development-credit />
+            </div>
             <p class="tracking-[0.08em] uppercase break-words">
                 Prata 925 Legítima · {{ $shippingLabel }}
             </p>

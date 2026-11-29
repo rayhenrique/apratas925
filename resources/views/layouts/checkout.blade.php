@@ -86,6 +86,7 @@
                     Precisa de ajuda? WhatsApp
                 </a>
             @endif
+            <x-ui.development-credit />
         </div>
     </footer>
 </body>

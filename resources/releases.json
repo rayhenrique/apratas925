@@ -1,6 +1,18 @@
 {
-    "current_version": "v0.3.2",
+    "current_version": "v0.4.0",
     "releases": [
+        {
+            "version": "v0.4.0",
+            "release_date": "2026-11-29",
+            "title": "Identidade da loja e orientação para a equipe",
+            "summary": "A loja, o painel e os guias agora identificam a equipe de desenvolvimento. Os pedidos continuam sendo finalizados pelo WhatsApp.",
+            "highlights": [
+                "Consulte o Manual do Sistema e a Central de Ajuda para orientar a equipe e o responsável pela hospedagem.",
+                "Confira o crédito da equipe de desenvolvimento na loja e no painel.",
+                "O responsável pela hospedagem pode consultar e simular uma atualização antes de confirmar a instalação."
+            ],
+            "show_modal": true
+        },
         {
             "version": "v0.3.2",
             "release_date": "2026-11-29",

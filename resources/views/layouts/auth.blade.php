@@ -64,6 +64,7 @@
         <div class="editorial-container flex flex-col items-center justify-between gap-2 py-5 text-xs text-graphite sm:flex-row">
             <p>&copy; {{ now()->year }} A. Pratas 925</p>
             <p class="uppercase tracking-[0.12em]">Prata 925 Legítima · Frete Grátis</p>
+            <x-ui.development-credit />
         </div>
     </footer>
 </body>

@@ -143,4 +143,8 @@
             </div>
         @endif
     </div>
+
+    <div class="mt-6 border-t border-divider">
+        <x-ui.development-credit />
+    </div>
 @endsection

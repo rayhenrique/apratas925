@@ -23,14 +23,15 @@ Use o banco `apratas925_testing` e o armazenamento de fotos de uma cópia descar
 
 ```powershell
 $env:Path = "C:\wamp64\bin\php\php8.4.15;$env:Path"
-$fontes = @('--env=testing', '--csv=C:/Backups/privado/produtos.csv', '--xml=C:/Backups/privado/wordpress.xml', '--curated')
+$diretorioPrivado = Read-Host 'Diretório privado com os backups'
+$fontes = @('--env=testing', "--csv=$(Join-Path $diretorioPrivado 'produtos.csv')", "--xml=$(Join-Path $diretorioPrivado 'wordpress.xml')", '--curated')
 php artisan migrate --env=testing
 php artisan catalog:import-woocommerce @fontes --dry-run
 php artisan catalog:import-woocommerce @fontes --apply --limit=20
 php artisan catalog:import-woocommerce @fontes --apply --limit=20 --resume
 ```
 
-Quando disponível, acrescente `--uploads=C:/Backups/privado/uploads` em todas as execuções. Em `--curated`, `--limit` conta itens selecionados, incluindo os já importados nessa modalidade. A simulação confere fontes de fotos pelos arquivos locais e pelos anexos do XML, sem consultar servidores remotos. O piloto confere o conteúdo real.
+Quando houver uma cópia local de `uploads`, acrescente `"--uploads=$(Join-Path $diretorioPrivado 'uploads')"` a `$fontes`. Em `--curated`, `--limit` conta itens selecionados, incluindo os já importados nessa modalidade. A simulação confere fontes de fotos pelos arquivos locais e pelos anexos do XML, sem consultar servidores remotos. O piloto confere o conteúdo real.
 
 ## Seleção completa em produção
 
