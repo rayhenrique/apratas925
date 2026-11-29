@@ -135,6 +135,8 @@ class AdminHelpService
                     'Em "Produtos", clique em "Novo Produto". Escolha uma categoria ativa, preencha o nome da joia, a descrição curta (exibida no topo da página da peça), a descrição completa e o preço base.',
                     'Marque "Produto ativo" quando desejar disponibilizar a peça no catálogo e marque "Exibir em destaque na Home" para incluí-la na seleção principal da página inicial.',
                     'Após salvar o cadastro inicial, o painel abrirá automaticamente a tela completa de edição para envio das fotografias e criação das variações/numerações.',
+                    'Para revisar peças trazidas do WooCommerce, filtre os Produtos por inativos. Confira o cadastro e a galeria, compare o saldo da variação com o estoque real e confirme o material e o preço por unidade.',
+                    'Use o relatório privado da importação para localizar peças que exigem revisão. Após conferir o cadastro, ative a categoria, a variação e o produto. Abra a vitrine para verificar a disponibilidade da peça.',
                 ],
                 'attention' => 'Para que uma cliente consiga adicionar a joia à sacola, o produto precisa estar ativo, em uma categoria ativa e possuir ao menos uma variação ativa com estoque maior que zero.',
             ],
@@ -276,6 +278,14 @@ class AdminHelpService
                 'title' => 'Catálogo, Coleções e Fotografias',
                 'description' => 'Dúvidas rápidas sobre publicação de produtos, vitrine da Home e fotos.',
                 'items' => [
+                    [
+                        'question' => 'Onde encontro os produtos importados do WooCommerce?',
+                        'answer' => 'Abra Produtos e filtre por inativos. Antes de publicar, confira as fotos, o material, o preço por unidade e a quantidade da variação. Consulte o relatório privado para localizar as peças que precisam de atenção.',
+                        'module_label' => 'Revisar Produtos',
+                        'module_route' => 'admin.products.index',
+                        'manual_chapter_id' => 'produtos',
+                        'manual_chapter_label' => 'Capítulo 03 — Produtos',
+                    ],
                     [
                         'question' => 'Cadastrei um produto, mas ele ainda não permite compra na loja. O que conferir?',
                         'answer' => 'Verifique três pontos: (1) se a categoria do produto está ativa, (2) se a caixa "Produto ativo" está marcada e (3) se há pelo menos uma variação ativa cadastrada com estoque disponível maior que zero.',

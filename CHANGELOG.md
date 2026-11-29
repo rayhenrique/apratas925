@@ -7,6 +7,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [v0.3.0] - 2026-11-29
+
+### Adicionado
+
+- Importação por CLI de produtos simples do WooCommerce, com simulação, lotes, validação decimal, checkpoints transacionais e relatório privado de inconsistências.
+- Cruzamento das imagens do CSV com anexos do WordPress, prioridade para arquivos locais e retomada de fotos pendentes. Originais HTTPS têm destino restrito, endereço validado e fixado na conexão e limite de transferência.
+- Reaproveitamento da validação de imagem administrativa para guardar galerias WebP sanitizadas. A revisão de catálogo importado foi incluída no manual e na ajuda administrativa.
+
 ## [v0.2.0] - 2026-11-29
 
 ### Adicionado

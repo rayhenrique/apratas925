@@ -34,7 +34,7 @@ class ProductImageService
      *
      * @return array{mime: string, extension: string, width: int, height: int, sanitized_binary: string}
      */
-    public function validateUploadedImage(UploadedFile $file): array
+    public function validateUploadedImage(UploadedFile $file, bool $convertToWebp = false): array
     {
         if (! $file->isValid()) {
             throw new ProductImageException('O arquivo de imagem enviado é inválido ou falhou no upload.');
@@ -134,12 +134,13 @@ class ProductImageService
         }
         unset($sourceImage);
 
-        $sanitizedBinary = $this->encodeCleanCanvas($cleanCanvas, $detectedMime);
+        $outputMime = $convertToWebp ? 'image/webp' : $detectedMime;
+        $sanitizedBinary = $this->encodeCleanCanvas($cleanCanvas, $outputMime);
         unset($cleanCanvas);
 
         return [
-            'mime' => $detectedMime,
-            'extension' => self::MIME_EXTENSION_MAP[$detectedMime],
+            'mime' => $outputMime,
+            'extension' => self::MIME_EXTENSION_MAP[$outputMime],
             'width' => $finalWidth,
             'height' => $finalHeight,
             'sanitized_binary' => $sanitizedBinary,
@@ -149,25 +150,26 @@ class ProductImageService
     /**
      * @param  array{alt_text?: string|null, is_primary?: bool, sort_order?: int|null}  $attributes
      */
-    public function store(Product $product, UploadedFile $file, array $attributes = []): ProductImage
+    public function store(Product $product, UploadedFile $file, array $attributes = [], ?string $importKey = null): ProductImage
     {
-        $validatedImage = $this->validateUploadedImage($file);
+        $validatedImage = $this->validateUploadedImage($file, $importKey !== null);
         $diskName = (string) config('store.images.disk', 'public');
         $disk = Storage::disk($diskName);
 
-        $fileName = Str::uuid()->toString().'.'.$validatedImage['extension'];
-        $relativePath = "products/{$product->id}/{$fileName}";
+        $relativePath = $importKey === null
+            ? "products/{$product->id}/".Str::uuid().'.'.$validatedImage['extension']
+            : $this->importPath($product, $importKey);
 
         if (! $this->isManagedPath($relativePath)) {
             throw new ProductImageException('Caminho de destino da imagem inválido.');
         }
 
-        if (! $disk->put($relativePath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
+        if ($importKey === null && ! $disk->put($relativePath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
             throw new ProductImageException('Falha ao gravar o arquivo de imagem no armazenamento público.');
         }
 
         try {
-            return DB::transaction(function () use ($product, $relativePath, $attributes): ProductImage {
+            return DB::transaction(function () use ($product, $relativePath, $attributes, $importKey, $disk, $validatedImage): ProductImage {
                 $lockedProduct = Product::withTrashed()
                     ->whereKey($product->id)
                     ->lockForUpdate()
@@ -183,6 +185,22 @@ class ProductImageService
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
+
+                if ($importKey !== null) {
+                    if ($lockedProduct->is_active) {
+                        throw new ProductImageException('Retome as fotos enquanto o produto estiver inativo.');
+                    }
+                    $existing = $existingImages->firstWhere('path', $relativePath);
+                    if ($existing instanceof ProductImage && $disk->exists($relativePath)) {
+                        return $existing;
+                    }
+                    if (! $disk->put($relativePath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
+                        throw new ProductImageException('Falha ao gravar o arquivo de imagem no armazenamento público.');
+                    }
+                    if ($existing instanceof ProductImage) {
+                        return $existing;
+                    }
+                }
 
                 $wantsPrimary = (bool) ($attributes['is_primary'] ?? false);
                 $hasPrimary = $existingImages->contains(fn (ProductImage $img): bool => $img->is_primary);
@@ -209,10 +227,20 @@ class ProductImageService
                 ]);
             }, attempts: 3);
         } catch (Throwable $exception) {
-            $this->safeDeleteFromDisk($disk, $relativePath);
+            if ($importKey === null) {
+                $this->safeDeleteFromDisk($disk, $relativePath);
+            }
 
             throw $exception;
         }
+    }
+
+    public function importPath(Product $product, string $key): string
+    {
+        $hash = hash('sha256', "woocommerce:{$key}");
+        $fileName = sprintf('%s-%s-8%s-8%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 12, 3), substr($hash, 15, 3), substr($hash, 18, 12));
+
+        return "products/{$product->id}/{$fileName}.webp";
     }
 
     /**

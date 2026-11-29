@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 
 class AdminCatalogService
 {
+    public const UNVERIFIED_MATERIAL = 'A confirmar';
+
     /**
      * @param  array{q?: string|null, status?: string|null, trashed?: string|null, ordenar?: string|null}  $filters
      */
@@ -257,6 +259,10 @@ class AdminCatalogService
                 throw new AdminDomainException('A categoria selecionada não existe ou foi removida.');
             }
 
+            if (($data['is_active'] ?? false) && trim((string) ($data['material_purity'] ?? '')) === self::UNVERIFIED_MATERIAL) {
+                throw new AdminDomainException('Confirme o material da peça antes de publicar o produto.');
+            }
+
             $lockedProduct->update([
                 'category_id' => $category->id,
                 'name' => trim((string) $data['name']),
@@ -286,6 +292,10 @@ class AdminCatalogService
                 ->firstOrFail();
 
             if (! $locked->is_active) {
+                if ($locked->material_purity === self::UNVERIFIED_MATERIAL) {
+                    throw new AdminDomainException('Confirme o material da peça antes de publicar o produto.');
+                }
+
                 $category = Category::withTrashed()
                     ->whereKey($locked->category_id)
                     ->sharedLock()
@@ -397,9 +407,9 @@ class AdminCatalogService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function createVariant(Product $product, array $data): ProductVariant
+    public function createVariant(Product $product, array $data, bool $preserveSku = false): ProductVariant
     {
-        return DB::transaction(function () use ($product, $data): ProductVariant {
+        return DB::transaction(function () use ($product, $data, $preserveSku): ProductVariant {
             $lockedProduct = Product::withTrashed()
                 ->whereKey($product->id)
                 ->sharedLock()
@@ -421,7 +431,7 @@ class AdminCatalogService
             return ProductVariant::query()->create([
                 'product_id' => $lockedProduct->id,
                 'label' => trim((string) $data['label']),
-                'sku' => Str::upper(trim((string) $data['sku'])),
+                'sku' => $preserveSku ? (string) $data['sku'] : Str::upper(trim((string) $data['sku'])),
                 'price_override' => $priceOverride,
                 'stock_quantity' => $initialStock,
                 'is_active' => (bool) ($data['is_active'] ?? true),
@@ -458,7 +468,9 @@ class AdminCatalogService
 
             $lockedVariant->update([
                 'label' => trim((string) $data['label']),
-                'sku' => Str::upper(trim((string) $data['sku'])),
+                'sku' => strcasecmp($lockedVariant->sku, trim((string) $data['sku'])) === 0
+                    ? $lockedVariant->sku
+                    : Str::upper(trim((string) $data['sku'])),
                 'price_override' => $priceOverride,
                 'is_active' => (bool) ($data['is_active'] ?? false),
             ]);

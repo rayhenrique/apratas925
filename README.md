@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto:** **Versão `v0.2.0` concluída localmente (Fases 1–7)**. Inclui o MVP local homologado (`v0.1.0-mvp-local`), Central de Ajuda pública (`/ajuda`), Central de Ajuda administrativa (`/admin/ajuda`), Manual do Sistema (`/admin/manual`), Controle de Versões SemVer com modal administrativo de novidades (`/admin/versoes`), comando `php artisan app:create-admin` e guia operacional único de implantação em [`DEPLOY.md`](DEPLOY.md). Permanecem como próximas etapas na VPS: **Fase 8** (Deploy manual pelo proprietário), **Fase 9** (Mercado Pago na VPS — `CHECKOUT_MERCADO_PAGO_ENABLED=false` localmente) e **Fase 10** (Homologação física em Android/iOS, WebViews Instagram/WhatsApp, fotos definitivas e lançamento).
+> **Estado atual do projeto.** O proprietário confirmou o deploy manual da v0.2.0 na Hostinger VPS com CloudPanel. A v0.3.0 acrescenta a [importação do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md) com simulação, retomada de fotos e revisão no painel antes da publicação. O [guia de deploy](DEPLOY.md) descreve a atualização manual. Mercado Pago permanece desativado.
 
 ---
 
@@ -111,7 +111,8 @@ Acesse no navegador: `http://127.0.0.1:8000`
 
 - **[x] Fases 1–6:** MVP local homologado (`v0.1.0-mvp-local`).
 - **[x] Fase 7:** Central de Ajuda, Manual do Sistema, Controle de Versões (`v0.2.0`) e [`DEPLOY.md`](DEPLOY.md).
-- **[ ] Fase 8:** Deploy manual pelo proprietário na Hostinger VPS + CloudPanel ([`DEPLOY.md`](DEPLOY.md)).
+- **[x] Fase 8:** Deploy manual da v0.2.0 confirmado pelo proprietário. As verificações operacionais pendentes constam no [roteiro](docs/TASKS.md).
+- **[x] v0.3.0:** [Importação do catálogo WooCommerce](docs/WOOCOMMERCE-IMPORT.md). A execução em produção e a publicação ficam a cargo do proprietário.
 - **[ ] Fase 9:** Integração Mercado Pago na VPS (PIX e Cartão em Sandbox -> Produção).
 - **[ ] Fase 10:** Homologação física (Android/iOS e WebViews Instagram/WhatsApp), acervo fotográfico definitivo e lançamento.
 

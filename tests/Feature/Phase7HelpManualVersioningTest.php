@@ -115,7 +115,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $response->assertSeeText('Central de Ajuda');
             $response->assertSeeText('Manual do Sistema');
             $response->assertSeeText('Histórico de Versões');
-            $response->assertSeeText('Versão v0.2.0');
+            $response->assertSeeText('Versão v0.3.0');
         }
     }
 
@@ -160,7 +160,7 @@ class Phase7HelpManualVersioningTest extends TestCase
 
         $versionsPage = $this->actingAs($admin)->get('/admin/versoes');
         $versionsPage->assertOk();
-        $versionsPage->assertSeeTextInOrder(['v0.2.0', 'v0.1.0-mvp-local']);
+        $versionsPage->assertSeeTextInOrder(['v0.3.0', 'v0.2.0', 'v0.1.0-mvp-local']);
 
         $rawReleasesJson = (string) file_get_contents(resource_path('releases.json'));
         $forbiddenJargon = [
@@ -340,15 +340,15 @@ class Phase7HelpManualVersioningTest extends TestCase
 
         $this->actingAs($adminA)
             ->postJson('/admin/versoes/reconhecer', [
-                'version' => 'v0.2.0',
+                'version' => 'v0.3.0',
                 'user_id' => $adminB->id,
             ])
             ->assertOk()
-            ->assertJson(['ok' => true, 'version' => 'v0.2.0']);
+            ->assertJson(['ok' => true, 'version' => 'v0.3.0']);
 
         $this->assertDatabaseHas('admin_release_acknowledgments', [
             'user_id' => $adminA->id,
-            'version' => 'v0.2.0',
+            'version' => 'v0.3.0',
         ]);
         $this->assertDatabaseMissing('admin_release_acknowledgments', [
             'user_id' => $adminB->id,
@@ -365,7 +365,7 @@ class Phase7HelpManualVersioningTest extends TestCase
         $dashboardAdminB = $this->actingAs($adminB)->get('/admin');
         $dashboardAdminB->assertOk();
         $dashboardAdminB->assertSee('id="admin-release-modal-title"', false);
-        $dashboardAdminB->assertSeeText('Central de Ajuda, Manual do Painel e Histórico de Atualizações');
+        $dashboardAdminB->assertSeeText('Seu catálogo antigo pronto para revisão');
     }
 
     public function test_acknowledgment_endpoint_is_idempotent_validates_version_csrf_and_fails_gracefully(): void
@@ -492,6 +492,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $html = $response->getContent();
             $this->assertIsString($html);
             $this->assertStringNotContainsString('v0.2.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
+            $this->assertStringNotContainsString('v0.3.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.1.0-mvp-local', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('adminReleaseModal', $html);
             $this->assertStringNotContainsString('admin-release-modal-title', $html);
@@ -517,6 +518,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $bundleContents = (string) file_get_contents(public_path('build/'.$assetRelativePath));
             $this->assertStringNotContainsString('adminReleaseModal', $bundleContents);
             $this->assertStringNotContainsString('v0.2.0', $bundleContents);
+            $this->assertStringNotContainsString('v0.3.0', $bundleContents);
             $this->assertStringNotContainsString('v0.1.0-mvp-local', $bundleContents);
         }
     }

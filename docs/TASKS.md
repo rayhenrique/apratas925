@@ -10,8 +10,11 @@
   - [x] Suporte administrativo (`/admin/ajuda`, `/admin/manual`, `/admin/versoes`), grupo "Suporte" e versão discreta na sidebar, versionamento SemVer em `resources/releases.json` + `ReleaseService` + `CHANGELOG.md` e modal reutilizável de novidades com ciência persistida por administrador (`admin_release_acknowledgments`) isolado em `resources/js/admin.js`.
   - [x] Comando interativo `php artisan app:create-admin` (compatível com produção, preservando bloqueio do `AdminUserSeeder`), `.env.production.example`, guia operacional único `DEPLOY.md` (Hostinger VPS + CloudPanel) e regras permanentes de versionamento em `AGENTS.md`.
 
-- [ ] **Fase 8: Deploy Manual pelo Proprietário (Hostinger VPS + CloudPanel)**
-  - [ ] Configurar site `apratas925.com` no CloudPanel, DNS/SSL, `.env` de produção, `php artisan app:create-admin`, Cron Job (`schedule:run`), sanitização de logs no Nginx, SMTP real, WhatsApp oficial e backup testado seguindo `DEPLOY.md`.
+- [x] **Fase 8: Deploy manual da v0.2.0 na Hostinger VPS com CloudPanel**, confirmado pelo proprietário.
+  - [ ] Verificar os itens operacionais do [guia de deploy](../DEPLOY.md), incluindo DNS/SSL, administrador, agendamento, sanitização de logs, SMTP, WhatsApp oficial e teste de restauração.
+
+- [x] **v0.3.0: Importação do catálogo WooCommerce**. Comando, simulação, retomada e revisão documentados no [guia de importação](WOOCOMMERCE-IMPORT.md).
+  - [ ] Executar importação completa em produção e publicar as peças revisadas. Operação manual do proprietário.
 
 - [ ] **Fase 9: Mercado Pago na VPS**
   - [ ] Implementar `MercadoPagoService` (PIX e Cartão) e `MercadoPagoWebhookController` com validação de assinatura e idempotência via `payment_transactions`, homologar em Sandbox e habilitar `CHECKOUT_MERCADO_PAGO_ENABLED=true`.
