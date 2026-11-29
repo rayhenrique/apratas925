@@ -90,6 +90,7 @@ printf '%s\n' '-- Dump completed on fixture'
 SH
 
 mock mock-php <<'SH'
+if [[ $1 == -d ]]; then shift 4; fi
 if [[ $1 == -r ]]; then
     if [[ $2 == *stream_get_contents* ]]; then
         sed -nE 's/.*"current_version":"([^"]+)".*/\1/p'
@@ -99,7 +100,15 @@ if [[ $1 == -r ]]; then
 elif [[ $1 == /dev/stdin ]]; then
     cat >/dev/null
     case "${2:-}" in
-        '') [[ ${MOCK_FAILURE:-} != environment ]]; printf '%s' 12 ;;
+        '')
+            if [[ ${MOCK_FAILURE:-} == environment ]] ||
+                { [[ ${MOCK_FAILURE:-} == post-environment && -f "$MOCK_TRACE" ]] && grep -q 'artisan config:cache' "$MOCK_TRACE"; }; then
+                printf '%s' 'Falha controlada de configuração.'
+                printf '%s' fixture-private-password >&2
+                exit 42
+            fi
+            printf '%s' 12
+            ;;
         mysql-options) printf '%s\n' '[client]' 'user=fixture' 'password=fixture-private-password' ;;
         v*) [[ -s storage/framework/down && -s public/build/manifest.json && ${MOCK_FAILURE:-} != validation ]] ;;
         *) exit 12 ;;
@@ -220,6 +229,8 @@ expect_refusal 'Já existe um deploy' env MOCK_FAILURE=lock bash "$MOCK_SITE_HOM
 expect_refusal 'Execute como' env MOCK_UID=0 bash "$MOCK_SITE_HOME/runner.sh" v0.3.2 --dry-run
 expect_refusal 'Downgrade bloqueado' bash "$MOCK_SITE_HOME/runner.sh" v0.3.0 --dry-run
 expect_refusal 'tag remota precisa ser anotada' bash "$MOCK_SITE_HOME/runner.sh" v0.3.3 --dry-run
+expect_refusal 'Falha controlada de configuração.' env MOCK_FAILURE=environment bash "$MOCK_SITE_HOME/runner.sh" v0.3.2 --dry-run
+if grep -Fq 'fixture-private-password' "$MOCK_SITE_HOME/result"; then exit 1; fi
 printf '%s\n' dirty > unrelated
 expect_refusal 'árvore Git precisa estar limpa' bash "$MOCK_SITE_HOME/runner.sh" v0.3.2 --dry-run
 rm -- unrelated
@@ -237,7 +248,7 @@ grep -Fq 'artisan up' "$MOCK_TRACE"
 if grep -Eq 'seed|fresh|import' "$MOCK_TRACE"; then exit 1; fi
 printf '%s\n' 'PASS: bootstrap isolado, dry-run imutável, recusas e deploy com backup íntegro'
 
-for failure in dump build migration validation up; do
+for failure in dump build migration post-environment validation up; do
     new_scenario "$failure"
     export MOCK_FAILURE=$failure
     expect_refusal 'Loja mantida em manutenção' confirm_deploy
@@ -249,6 +260,9 @@ for failure in dump build migration validation up; do
         [[ $(git rev-parse HEAD) == "$new_sha" ]]
     fi
     [[ -z $(find "$MOCK_SITE_HOME/backups" -name '.mysql.*' -print) ]]
+    if [[ "$failure" == post-environment ]]; then
+        grep -Fq 'Falha controlada de configuração.' "$MOCK_SITE_HOME"/backups/apratas925/*/deploy.log
+    fi
     if grep -Fq 'fixture-private-password' "$MOCK_SITE_HOME/result"; then exit 1; fi
     unset MOCK_FAILURE
     printf 'PASS: falha em %s mantém manutenção\n' "$failure"

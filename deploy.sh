@@ -100,67 +100,89 @@ build_command() (
 
 
 # Keep the dotenv parser independent of Laravel boot, which can generate files.
-read_environment() {
-    "$php" /dev/stdin "$@" 2>/dev/null <<'PHP'
+inspect_environment() {
+    "$php" -d display_errors=0 -d log_errors=0 /dev/stdin "$@" 2>/dev/null <<'PHP'
 <?php
 
+$failure = 'Não foi possível carregar o autoload ou ler o .env.';
+ob_start();
 try {
     require 'vendor/autoload.php';
     $env = Dotenv\Dotenv::createArrayBacked(getcwd())->load();
-    $check = static function (bool $condition): void {
+    $check = static function (bool $condition, string $message) use (&$failure): void {
         if (! $condition) {
+            $failure = $message;
             throw new RuntimeException();
         }
     };
+    $isDisabled = static fn (string $value): bool => in_array(strtolower($value),
+        ['', '0', 'false', '(false)', 'empty', '(empty)', 'null', '(null)'], true);
+    $nullable = static fn (?string $value): ?string => in_array(strtolower($value ?? ''),
+        ['null', '(null)'], true) ? null : $value;
 
     $defaults = [
         'APP_ENV' => '', 'APP_DEBUG' => 'false', 'APP_KEY' => '', 'APP_MAINTENANCE_DRIVER' => 'file',
-        'DB_CONNECTION' => '', 'DB_HOST' => '', 'DB_PORT' => '3306', 'DB_DATABASE' => '',
+        'DB_CONNECTION' => '', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_DATABASE' => '',
         'DB_USERNAME' => '', 'DB_PASSWORD' => '', 'DB_URL' => '', 'DB_SOCKET' => '',
         'CACHE_STORE' => 'database', 'DB_CACHE_CONNECTION' => '', 'DB_CACHE_LOCK_CONNECTION' => '',
-        'DB_CACHE_TABLE' => 'cache', 'DB_CACHE_LOCK_TABLE' => 'cache_locks',
+        'DB_CACHE_TABLE' => 'cache', 'DB_CACHE_LOCK_TABLE' => null,
         'CHECKOUT_MERCADO_PAGO_ENABLED' => 'false',
     ];
     $values = array_intersect_key($env, $defaults) + $defaults;
     foreach ($values as $name => $value) {
         $external = getenv($name);
-        $check($external === false || $external === $value);
+        $check($external === false || $external === $value, "Variável exportada diverge do .env: $name.");
     }
     foreach (['APP_CONFIG_CACHE', 'APP_SERVICES_CACHE', 'APP_PACKAGES_CACHE', 'APP_ROUTES_CACHE',
         'APP_EVENTS_CACHE', 'LARAVEL_STORAGE_PATH', 'VIEW_COMPILED_PATH', 'APP_BASE_PATH'] as $name) {
-        $check(!isset($env[$name]) && getenv($name) === false);
+        $check(!isset($env[$name]) && getenv($name) === false, "Sobrescrita de caminho incompatível: $name.");
     }
 
-    $check($values['APP_ENV'] === 'production' && filter_var($values['APP_DEBUG'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false);
-    $check($values['APP_KEY'] !== '' && $values['APP_MAINTENANCE_DRIVER'] === 'file');
-    $check(filter_var($values['CHECKOUT_MERCADO_PAGO_ENABLED'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false);
+    $check($values['APP_ENV'] === 'production', 'APP_ENV precisa ser production no .env.');
+    $check($isDisabled($values['APP_DEBUG']), 'APP_DEBUG precisa estar desativado no .env.');
+    $check($values['APP_KEY'] !== '' && $nullable($values['APP_KEY']) !== null, 'APP_KEY precisa estar definida no .env.');
+    $check($values['APP_MAINTENANCE_DRIVER'] === 'file', 'A manutenção precisa usar o driver file.');
+    $check($isDisabled($values['CHECKOUT_MERCADO_PAGO_ENABLED']), 'Mercado Pago precisa estar desativado no .env.');
     $check($values['DB_CONNECTION'] === 'mysql' && $values['DB_HOST'] === '127.0.0.1' && $values['DB_PORT'] === '3306'
-        && $values['DB_DATABASE'] === 'apratas925' && $values['DB_URL'] === '' && $values['DB_SOCKET'] === ''
-        && $values['DB_USERNAME'] !== '' && $values['DB_PASSWORD'] !== '');
-    $check(in_array($values['CACHE_STORE'], ['database', 'file'], true));
+        && $values['DB_DATABASE'] === 'apratas925' && ($nullable($values['DB_URL']) ?? '') === ''
+        && ($nullable($values['DB_SOCKET']) ?? '') === '', 'A configuração MySQL precisa usar o banco dedicado por TCP local, sem URL ou socket alternativo.');
+    $check($values['DB_USERNAME'] !== '' && $values['DB_PASSWORD'] !== '', 'Usuário ou senha do MySQL ausente no .env.');
+    $check(in_array($values['CACHE_STORE'], ['database', 'file'], true), 'CACHE_STORE precisa ser database ou file.');
     foreach (['DB_CACHE_CONNECTION', 'DB_CACHE_LOCK_CONNECTION'] as $name) {
-        $check(in_array($values[$name], ['', 'mysql'], true));
+        $check(in_array($nullable($values[$name]), [null, '', 'mysql'], true), "Conexão de cache incompatível no .env: $name.");
     }
-    $check($values['DB_CACHE_TABLE'] === 'cache' && $values['DB_CACHE_LOCK_TABLE'] === 'cache_locks');
+    $check($values['DB_CACHE_TABLE'] === 'cache', 'DB_CACHE_TABLE precisa usar a tabela cache.');
+    $check(($nullable($values['DB_CACHE_LOCK_TABLE']) ?? 'cache_locks') === 'cache_locks',
+        'DB_CACHE_LOCK_TABLE precisa usar a tabela cache_locks ou o padrão do Laravel.');
 
     if (is_file('bootstrap/cache/config.php')) {
+        $failure = 'Não foi possível ler o cache de configuração do Laravel.';
         $cache = require 'bootstrap/cache/config.php';
         $db = $cache['database']['connections']['mysql'];
-        $check($cache['app']['env'] === 'production' && $cache['app']['debug'] === false
-            && $cache['app']['maintenance']['driver'] === 'file' && $cache['app']['key'] === $values['APP_KEY']
-            && $cache['database']['default'] === 'mysql' && empty($db['url']) && empty($db['unix_socket']));
+        $check($cache['app']['env'] === 'production' && $cache['app']['debug'] === false,
+            'O cache de configuração precisa indicar produção com depuração desativada.');
+        $check($cache['app']['maintenance']['driver'] === 'file', 'O cache de configuração precisa indicar manutenção em arquivo.');
+        $check($cache['app']['key'] === $values['APP_KEY'], 'APP_KEY do cache de configuração diverge do .env.');
+        $check($cache['database']['default'] === 'mysql' && empty($db['url']) && empty($db['unix_socket']),
+            'O cache de configuração precisa indicar MySQL por TCP local, sem URL ou socket alternativo.');
         foreach (['host', 'port', 'database', 'username', 'password'] as $field) {
-            $check((string) $db[$field] === $values['DB_'.strtoupper($field)]);
+            $name = 'DB_'.strtoupper($field);
+            $check((string) $db[$field] === $values[$name], "O cache de configuração diverge do .env em $name.");
         }
-        $check(in_array($cache['cache']['default'], ['file', 'database'], true));
-        $check($cache['store']['checkout']['mercado_pago_enabled'] === false);
+        $check(in_array($cache['cache']['default'], ['file', 'database'], true), 'O cache de configuração precisa indicar um cache database ou file.');
+        $check($cache['store']['checkout']['mercado_pago_enabled'] === false, 'O cache de configuração precisa indicar Mercado Pago desativado.');
         if ($cache['cache']['default'] === 'database') {
             $store = $cache['cache']['stores']['database'];
             $check(in_array($store['connection'], [null, '', 'mysql'], true)
-                && in_array($store['lock_connection'], [null, '', 'mysql'], true)
-                && $store['table'] === 'cache' && $store['lock_table'] === 'cache_locks');
+                && in_array($store['lock_connection'], [null, '', 'mysql'], true), 'O cache e seus locks precisam usar a conexão MySQL dedicada.');
+            $check($store['table'] === 'cache', 'O cache de configuração precisa indicar a tabela cache.');
+            // CacheManager::createDatabaseDriver applies this fallback before creating the store.
+            $check(($store['lock_table'] ?? 'cache_locks') === 'cache_locks',
+                'O cache de configuração precisa indicar a tabela cache_locks ou o padrão do Laravel.');
         } else {
-            $check($cache['cache']['stores']['file']['path'] === getcwd().'/storage/framework/cache/data');
+            $check(str_replace(DIRECTORY_SEPARATOR, '/', $cache['cache']['stores']['file']['path'])
+                === str_replace(DIRECTORY_SEPARATOR, '/', getcwd()).'/storage/framework/cache/data',
+                'O cache em arquivo precisa estar no diretório de storage da aplicação.');
         }
     }
 
@@ -168,23 +190,46 @@ try {
         $quote = static fn (string $value): string => '"'.strtr($value, [
             "\\" => "\\\\", '"' => '\\"', "\n" => '\n', "\r" => '\r', "\t" => '\t',
         ]).'"';
-        $check(!str_contains($values['DB_PASSWORD'], "\0") && !str_contains($values['DB_USERNAME'], "\0"));
+        $check(!str_contains($values['DB_PASSWORD'], "\0") && !str_contains($values['DB_USERNAME'], "\0"),
+            'As credenciais MySQL não podem ser representadas no arquivo privado do cliente.');
+        ob_end_clean();
         printf("[client]\nuser=%s\npassword=%s\n", $quote($values['DB_USERNAME']), $quote($values['DB_PASSWORD']));
         exit;
     }
 
+    $failure = 'Não foi possível conectar ao MySQL local com a configuração do .env.';
     $pdo = new PDO('mysql:host=127.0.0.1;port=3306;dbname=apratas925', $values['DB_USERNAME'], $values['DB_PASSWORD']);
+    $failure = 'Não foi possível verificar o banco e a versão do MySQL.';
     [$schema, $version] = $pdo->query('SELECT DATABASE(), VERSION()')->fetch(PDO::FETCH_NUM);
-    $check($schema === 'apratas925' && (int) $version >= 8 && stripos($version, 'mariadb') === false);
+    $check($schema === 'apratas925', 'O banco conectado precisa ser apratas925.');
+    $check((int) $version >= 8 && stripos($version, 'mariadb') === false, 'O servidor precisa usar MySQL 8 ou superior.');
+    $failure = 'Não foi possível consultar as tabelas do banco dedicado.';
     $row = $pdo->query("SELECT CEIL(COALESCE(SUM(data_length + index_length),0)/1024),
         SUM(engine <> 'InnoDB'), COUNT(*) FROM information_schema.tables
         WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'")->fetch(PDO::FETCH_NUM);
-    $check((int) $row[1] === 0 && (int) $row[2] > 0);
+    $check((int) $row[2] > 0, 'O banco dedicado precisa conter as tabelas da aplicação.');
+    $check((int) $row[1] === 0, 'Todas as tabelas do banco dedicado precisam usar InnoDB.');
+    ob_end_clean();
     echo (int) $row[0];
 } catch (Throwable) {
-    exit(1);
+    ob_end_clean();
+    echo $failure;
+    exit(42);
 }
 PHP
+}
+
+read_environment() {
+    local output status
+    if output=$(inspect_environment "$@"); then
+        printf '%s\n' "$output"
+    else
+        status=$?
+        if [[ $status -eq 42 && -n "$output" ]]; then
+            fail "$output"
+        fi
+        fail 'A verificação do ambiente PHP terminou de forma inesperada.'
+    fi
 }
 
 validate_release() {
@@ -320,7 +365,7 @@ node -e 'const [major,minor]=process.versions.node.split(".").map(Number);
 composer_path=$(command -v composer)
 [[ -f "$composer_path" ]] || fail 'Composer deve ser um executável PHP ou PHAR.'
 
-db_kb=$(read_environment) || fail 'Ambiente, cache, credenciais do MySQL local ou tabelas InnoDB incompatíveis.'
+db_kb=$(read_environment) || exit 1
 storage_kb=$(du -sk -- "$(realpath -e -- "$storage_dir")" | awk '{print $1}')
 app_free_kb=$(df -Pk -- "$app_dir" | awk 'END {print $4}')
 backup_free_kb=$(df -Pk -- "$site_home" | awk 'END {print $4}')
@@ -379,7 +424,7 @@ run_dir=$(mktemp -d -- "$backup_root/$(date -u +%Y%m%dT%H%M%SZ)-$target.XXXXXXXX
 log_file="$run_dir/deploy.log"
 record "Deploy confirmado de $current ($previous_sha) para $target ($remote_sha)."
 db_options=$(mktemp -- "$run_dir/.mysql.XXXXXXXX")
-read_environment mysql-options > "$db_options" || fail 'Falha ao preparar o acesso privado ao MySQL.'
+read_environment mysql-options > "$db_options"
 
 phase='Ativando manutenção'
 mutation=1
@@ -445,7 +490,9 @@ check_storage_link
 step 'Gerando cache de configuração' "$php" artisan config:cache --no-interaction
 step 'Gerando cache de rotas' "$php" artisan route:cache --no-interaction
 step 'Gerando cache de views' "$php" artisan view:cache --no-interaction
-step 'Conferindo ambiente com os caches novos' read_environment
+phase='Conferindo ambiente com os caches novos'
+record "$phase"
+read_environment >/dev/null
 step 'Validando migrations, versão e manifesto' final_checks
 if [[ $(git rev-parse HEAD) != "$remote_sha" ]] || ! cmp -s -- .env "$run_dir/env.backup"; then
     fail 'O SHA ou o .env mudou durante o deploy.'

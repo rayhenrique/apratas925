@@ -18,6 +18,7 @@ A Hostinger hospeda `apratas925.com` em uma VPS compartilhada. A versão em uso 
 - Confirme HTTPS, PHP-FPM 8.4 e o document root em `public`. Mantenha Varnish desativado enquanto sessões, sacola e CSRF dependerem das respostas dinâmicas.
 - Confirme Git, Bash, `flock`, utilitários GNU, Composer PHP/PHAR, cliente `mysqldump` compatível, Node 20.19+ na linha 20 ou Node 22.12+ e npm. O PHP precisa das extensões do projeto, XMLReader, cURL com certificados confiáveis e GD com JPEG, PNG e WebP.
 - Deixe `APP_ENV=production`, `APP_DEBUG=false` e `APP_MAINTENANCE_DRIVER=file`. Preserve `APP_KEY`, as credenciais vigentes e `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Use tabelas de cache próprias do site ou o cache em arquivo local.
+- Com `CACHE_STORE=database`, mantenha as conexões de cache e de locks na conexão MySQL dedicada. `DB_CACHE_LOCK_TABLE` pode ficar ausente ou ser `cache_locks`. Quando a chave está ausente, o cache de configuração do Laravel pode mostrar `lock_table=null` e ainda usar a tabela `cache_locks`. Um valor vazio explícito não aciona esse padrão.
 - Mantenha `.env` no modo 600. Confirme a gravação pelo usuário do site em `storage/framework` e `bootstrap/cache` e a leitura dos assets públicos pelo Nginx. Corrija a propriedade ou permissão somente do caminho com problema.
 - Antes de confirmar, pare importações, workers ou outros escritores externos da loja e espere requisições e tarefas em andamento terminarem. A manutenção impede novas requisições da aplicação. Mantenha o backup fora do document root.
 
@@ -81,6 +82,8 @@ bash deploy.sh v0.3.2
 ```
 
 O script trava o diretório, bloqueia downgrade e exige árvore limpa e HEAD na tag anotada da versão instalada. Também confere o banco, o espaço e `public/storage`. Para retomar após corrigir uma falha, é possível executar a mesma tag e preservar o backup original.
+
+Quando o preflight falhar, a mensagem indica a configuração ou a verificação envolvida sem exibir os valores do `.env` nem erros brutos do MySQL. Se apontar divergência no cache de configuração, confira as variáveis e o cache da própria loja antes de tentar novamente. As correções em `main` chegam à VPS pela próxima tag anotada. O bootstrap continua usando o script contido na tag escolhida.
 
 Após confirmação, o script ativa a manutenção e grava o backup. Em seguida, busca exclusivamente a tag escolhida, confere os SHAs, instala os lockfiles, compila o Vite, limpa a configuração e executa migrations incrementais. Antes de liberar, valida o ambiente, as migrations, o manifesto Vite e seus arquivos, o link das fotos e a versão. A implantação mantém `.env`, catálogo, estoque, fotos e pedidos. A recuperação de fotos tem operação separada.
 
