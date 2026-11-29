@@ -2,75 +2,129 @@
 
 @section('title', 'Novo Produto — Administração A. Pratas 925')
 
-@section('content')
-    <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-xl font-medium">Novo Produto</h1>
-        <a href="{{ route('admin.products.index') }}" class="text-sm underline">Voltar</a>
-    </div>
+@php
+    $categoryOptions = $categories->pluck('name', 'id')->all();
+@endphp
 
-    <form method="POST" action="{{ route('admin.products.store') }}" class="space-y-4 rounded border border-[#E8E6E1] bg-white p-6 text-sm">
+@section('content')
+    <x-admin.page-header
+        eyebrow="Catálogo"
+        title="Novo Produto"
+        subtitle="Cadastre as informações principais e o preço base. Após salvar, você poderá enviar imagens e cadastrar variações."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'href' => route('admin.dashboard')],
+            ['label' => 'Produtos', 'href' => route('admin.products.index')],
+            ['label' => 'Novo Produto'],
+        ]"
+    >
+        <x-slot:actions>
+            <x-ui.button :href="route('admin.products.index')" variant="secondary" size="sm">
+                Voltar
+            </x-ui.button>
+        </x-slot:actions>
+    </x-admin.page-header>
+
+    <form method="POST" action="{{ route('admin.products.store') }}" class="max-w-4xl space-y-6">
         @csrf
 
-        <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-                <label for="category_id" class="mb-1 block font-medium">Categoria</label>
-                <select id="category_id" name="category_id" required class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
-                    <option value="">Selecione...</option>
-                    @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected((string) old('category_id') === (string) $category->id)>
-                            {{ $category->name }}
-                        </option>
-                    @endforeach
-                </select>
+        <x-admin.section-card eyebrow="Etapa 1" title="Informações do Produto">
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <x-ui.select
+                        name="category_id"
+                        id="category_id"
+                        label="Categoria"
+                        :options="$categoryOptions"
+                        placeholder="Selecione uma categoria"
+                        required
+                    />
+
+                    <x-ui.input
+                        name="material_purity"
+                        id="material_purity"
+                        label="Pureza do Material"
+                        value="925"
+                        required
+                    />
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <x-ui.input
+                        name="name"
+                        id="name"
+                        label="Nome do Produto"
+                        required
+                    />
+
+                    <x-ui.input
+                        name="slug"
+                        id="slug"
+                        label="Slug (opcional)"
+                        hint="Gerado automaticamente se deixado em branco."
+                    />
+                </div>
+
+                <x-ui.input
+                    name="short_description"
+                    id="short_description"
+                    label="Descrição Curta"
+                    placeholder="Resumo exibido logo abaixo do título na página do produto"
+                />
+
+                @php $descError = $errors->first('description'); @endphp
+                <div class="space-y-1.5">
+                    <label for="description" class="block text-xs font-medium uppercase tracking-[0.12em] text-graphite">
+                        Descrição Completa
+                    </label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="4"
+                        @if ($descError) aria-invalid="true" aria-describedby="description-error" @endif
+                        class="block w-full rounded-[4px] border {{ $descError ? 'border-status-soldout bg-status-soldout-bg/40' : 'border-hairline hover:border-silver focus:border-ink' }} bg-surface px-3.5 py-2.5 text-base sm:text-sm text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    >{{ old('description') }}</textarea>
+                    @if ($descError)
+                        <p id="description-error" class="text-xs font-medium text-status-soldout" role="alert">{{ $descError }}</p>
+                    @endif
+                </div>
+            </div>
+        </x-admin.section-card>
+
+        <x-admin.section-card eyebrow="Etapa 2" title="Preço Base e Visibilidade">
+            <div class="flex flex-wrap items-end gap-6">
+                <div class="w-48">
+                    <x-ui.input
+                        name="base_price"
+                        id="base_price"
+                        label="Preço Base (R$)"
+                        value="0.00"
+                        inputmode="decimal"
+                        required
+                        hint="Use ponto ou vírgula decimal (ex.: 149.90)."
+                    />
+                </div>
+
+                <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-ink">
+                    <input type="hidden" name="is_active" value="0">
+                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', true)) class="h-4 w-4 rounded-[2px] border-hairline accent-[#141414]">
+                    <span>Produto ativo</span>
+                </label>
+
+                <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-ink">
+                    <input type="hidden" name="is_featured" value="0">
+                    <input type="checkbox" name="is_featured" value="1" @checked(old('is_featured', false)) class="h-4 w-4 rounded-[2px] border-hairline accent-[#141414]">
+                    <span>Exibir em destaque na Home</span>
+                </label>
             </div>
 
-            <div>
-                <label for="material_purity" class="mb-1 block font-medium">Pureza do Material</label>
-                <input id="material_purity" type="text" name="material_purity" value="{{ old('material_purity', '925') }}" required class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
+            <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-divider pt-5">
+                <x-ui.button type="submit" variant="primary" size="lg">
+                    Criar Produto
+                </x-ui.button>
+                <x-ui.button :href="route('admin.products.index')" variant="secondary">
+                    Cancelar
+                </x-ui.button>
             </div>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-                <label for="name" class="mb-1 block font-medium">Nome</label>
-                <input id="name" type="text" name="name" value="{{ old('name') }}" required class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
-            </div>
-
-            <div>
-                <label for="slug" class="mb-1 block font-medium">Slug (opcional)</label>
-                <input id="slug" type="text" name="slug" value="{{ old('slug') }}" class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
-            </div>
-        </div>
-
-        <div>
-            <label for="short_description" class="mb-1 block font-medium">Descrição Curta</label>
-            <input id="short_description" type="text" name="short_description" value="{{ old('short_description') }}" class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
-        </div>
-
-        <div>
-            <label for="description" class="mb-1 block font-medium">Descrição Completa</label>
-            <textarea id="description" name="description" rows="4" class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">{{ old('description') }}</textarea>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-6">
-            <div>
-                <label for="base_price" class="mb-1 block font-medium">Preço Base (R$)</label>
-                <input id="base_price" type="text" name="base_price" value="{{ old('base_price', '0.00') }}" required class="w-40 rounded border border-[#E8E6E1] px-3 py-1.5">
-            </div>
-
-            <label class="mt-4 inline-flex items-center gap-2">
-                <input type="hidden" name="is_active" value="0">
-                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', true))>
-                <span>Produto ativo</span>
-            </label>
-
-            <label class="mt-4 inline-flex items-center gap-2">
-                <input type="hidden" name="is_featured" value="0">
-                <input type="checkbox" name="is_featured" value="1" @checked(old('is_featured', false))>
-                <span>Produto em destaque</span>
-            </label>
-        </div>
-
-        <button type="submit" class="rounded bg-[#141414] px-4 py-2 text-white">Criar Produto</button>
+        </x-admin.section-card>
     </form>
 @endsection

@@ -3,42 +3,92 @@
 @section('title', 'Nova Categoria — Administração A. Pratas 925')
 
 @section('content')
-    <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-xl font-medium">Nova Categoria</h1>
-        <a href="{{ route('admin.categories.index') }}" class="text-sm underline">Voltar</a>
+    <x-admin.page-header
+        eyebrow="Catálogo"
+        title="Nova Categoria"
+        subtitle="Crie uma nova coleção para agrupar peças no catálogo da loja."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'href' => route('admin.dashboard')],
+            ['label' => 'Categorias', 'href' => route('admin.categories.index')],
+            ['label' => 'Nova Categoria'],
+        ]"
+    >
+        <x-slot:actions>
+            <x-ui.button :href="route('admin.categories.index')" variant="secondary" size="sm">
+                Voltar
+            </x-ui.button>
+        </x-slot:actions>
+    </x-admin.page-header>
+
+    <div class="max-w-3xl">
+        <x-admin.section-card title="Dados da Categoria">
+            <form method="POST" action="{{ route('admin.categories.store') }}" class="space-y-5">
+                @csrf
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <x-ui.input
+                        name="name"
+                        id="name"
+                        label="Nome"
+                        required
+                        placeholder="Ex.: Anéis"
+                    />
+
+                    <x-ui.input
+                        name="slug"
+                        id="slug"
+                        label="Slug (opcional)"
+                        hint="Gerado automaticamente a partir do nome se deixado em branco."
+                        placeholder="Ex.: aneis"
+                    />
+                </div>
+
+                @php $descError = $errors->first('description'); @endphp
+                <div class="space-y-1.5">
+                    <label for="description" class="block text-xs font-medium uppercase tracking-[0.12em] text-graphite">
+                        Descrição
+                    </label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="3"
+                        @if ($descError) aria-invalid="true" aria-describedby="description-error" @endif
+                        class="block w-full rounded-[4px] border {{ $descError ? 'border-status-soldout bg-status-soldout-bg/40' : 'border-hairline hover:border-silver focus:border-ink' }} bg-surface px-3.5 py-2.5 text-base sm:text-sm text-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    >{{ old('description') }}</textarea>
+                    @if ($descError)
+                        <p id="description-error" class="text-xs font-medium text-status-soldout" role="alert">{{ $descError }}</p>
+                    @endif
+                </div>
+
+                <div class="flex flex-wrap items-end gap-6">
+                    <div class="w-36">
+                        <x-ui.input
+                            name="sort_order"
+                            id="sort_order"
+                            type="number"
+                            label="Ordem"
+                            :value="0"
+                            min="0"
+                            inputmode="numeric"
+                        />
+                    </div>
+
+                    <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-ink">
+                        <input type="hidden" name="is_active" value="0">
+                        <input type="checkbox" name="is_active" value="1" @checked(old('is_active', true)) class="h-4 w-4 rounded-[2px] border-hairline accent-[#141414]">
+                        <span>Categoria ativa na vitrine</span>
+                    </label>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 border-t border-divider pt-5">
+                    <x-ui.button type="submit" variant="primary" size="lg">
+                        Criar Categoria
+                    </x-ui.button>
+                    <x-ui.button :href="route('admin.categories.index')" variant="secondary">
+                        Cancelar
+                    </x-ui.button>
+                </div>
+            </form>
+        </x-admin.section-card>
     </div>
-
-    <form method="POST" action="{{ route('admin.categories.store') }}" class="space-y-4 rounded border border-[#E8E6E1] bg-white p-6 text-sm">
-        @csrf
-
-        <div>
-            <label for="name" class="mb-1 block font-medium">Nome</label>
-            <input id="name" type="text" name="name" value="{{ old('name') }}" required class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
-        </div>
-
-        <div>
-            <label for="slug" class="mb-1 block font-medium">Slug (opcional — gerado automaticamente se vazio)</label>
-            <input id="slug" type="text" name="slug" value="{{ old('slug') }}" class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">
-        </div>
-
-        <div>
-            <label for="description" class="mb-1 block font-medium">Descrição</label>
-            <textarea id="description" name="description" rows="3" class="w-full rounded border border-[#E8E6E1] px-3 py-1.5">{{ old('description') }}</textarea>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-6">
-            <div>
-                <label for="sort_order" class="mb-1 block font-medium">Ordem</label>
-                <input id="sort_order" type="number" name="sort_order" value="{{ old('sort_order', 0) }}" min="0" class="w-28 rounded border border-[#E8E6E1] px-3 py-1.5">
-            </div>
-
-            <label class="mt-4 inline-flex items-center gap-2">
-                <input type="hidden" name="is_active" value="0">
-                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', true))>
-                <span>Categoria ativa</span>
-            </label>
-        </div>
-
-        <button type="submit" class="rounded bg-[#141414] px-4 py-2 text-white">Criar Categoria</button>
-    </form>
 @endsection

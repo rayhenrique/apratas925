@@ -2,111 +2,194 @@
 
 @section('title', 'Produtos — Administração A. Pratas 925')
 
+@php
+    $hasFilters = ($filters['q'] ?? '') !== ''
+        || ($filters['category_id'] ?? '') !== ''
+        || ($filters['status'] ?? '') !== ''
+        || ($filters['featured'] ?? '') !== ''
+        || ($filters['trashed'] ?? 'without') !== 'without'
+        || ($filters['ordenar'] ?? 'recent') !== 'recent';
+@endphp
+
 @section('content')
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl font-medium">Produtos</h1>
-        <a href="{{ route('admin.products.create') }}" class="rounded bg-[#141414] px-3 py-1.5 text-sm text-white">
-            Novo Produto
-        </a>
-    </div>
+    <x-admin.page-header
+        eyebrow="Catálogo"
+        title="Produtos"
+        subtitle="Gerencie informações comerciais, preços, fotografias, variações e visibilidade das peças em Prata 925."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'href' => route('admin.dashboard')],
+            ['label' => 'Produtos'],
+        ]"
+    >
+        <x-slot:actions>
+            <x-ui.button :href="route('admin.products.create')" variant="primary" size="sm">
+                Novo Produto
+            </x-ui.button>
+        </x-slot:actions>
+    </x-admin.page-header>
 
-    <form method="GET" action="{{ route('admin.products.index') }}" class="mb-4 flex flex-wrap gap-2 rounded border border-[#E8E6E1] bg-white p-3 text-sm">
-        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Nome, slug ou SKU..."
-               class="rounded border border-[#E8E6E1] px-2.5 py-1">
-        <select name="category_id" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="">Todas as categorias</option>
-            @foreach ($categories as $category)
-                <option value="{{ $category->id }}" @selected((string) ($filters['category_id'] ?? '') === (string) $category->id)>
-                    {{ $category->name }}
-                </option>
-            @endforeach
-        </select>
-        <select name="status" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="">Todos os status</option>
-            <option value="active" @selected(($filters['status'] ?? '') === 'active')>Ativos</option>
-            <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>Inativos</option>
-        </select>
-        <select name="featured" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="">Destaque: todos</option>
-            <option value="1" @selected(($filters['featured'] ?? '') === '1')>Em destaque</option>
-            <option value="0" @selected(($filters['featured'] ?? '') === '0')>Sem destaque</option>
-        </select>
-        <select name="trashed" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="without" @selected(($filters['trashed'] ?? 'without') === 'without')>Sem lixeira</option>
-            <option value="with" @selected(($filters['trashed'] ?? '') === 'with')>Com lixeira</option>
-            <option value="only" @selected(($filters['trashed'] ?? '') === 'only')>Somente lixeira</option>
-        </select>
-        <select name="ordenar" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="recent" @selected(($filters['ordenar'] ?? 'recent') === 'recent')>Mais recentes</option>
-            <option value="name_asc" @selected(($filters['ordenar'] ?? '') === 'name_asc')>Nome A-Z</option>
-            <option value="price_asc" @selected(($filters['ordenar'] ?? '') === 'price_asc')>Menor preço</option>
-            <option value="price_desc" @selected(($filters['ordenar'] ?? '') === 'price_desc')>Maior preço</option>
-        </select>
-        <button type="submit" class="rounded border border-[#E8E6E1] px-3 py-1">Filtrar</button>
-    </form>
+    <x-admin.filter-bar
+        :action="route('admin.products.index')"
+        :reset-href="route('admin.products.index')"
+        :has-filters="$hasFilters"
+    >
+        <div class="min-w-[200px] flex-1">
+            <label for="prod-filter-q" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Buscar</label>
+            <input
+                id="prod-filter-q"
+                type="search"
+                name="q"
+                value="{{ $filters['q'] ?? '' }}"
+                placeholder="Nome, slug ou SKU..."
+                class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-alabaster px-3 text-base sm:text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
+            >
+        </div>
 
-    <div class="overflow-x-auto rounded border border-[#E8E6E1] bg-white">
-        <table class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b border-[#E8E6E1] text-xs uppercase text-[#52525B]">
-                    <th class="p-3">Produto</th>
-                    <th class="p-3">Categoria</th>
-                    <th class="p-3">Preço Base</th>
-                    <th class="p-3">Variações / Estoque</th>
-                    <th class="p-3">Status</th>
-                    <th class="p-3 text-right">Ações</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-[#E8E6E1]">
-                @forelse ($products as $product)
-                    <tr>
-                        <td class="p-3">
-                            <p class="font-medium">{{ $product->name }}</p>
-                            <p class="text-xs text-[#52525B]">{{ $product->slug }}</p>
-                        </td>
-                        <td class="p-3">{{ $product->category?->name ?? '—' }}</td>
-                        <td class="p-3">R$ {{ number_format((float) $product->base_price, 2, ',', '.') }}</td>
-                        <td class="p-3">{{ $product->variants_count }} var. · {{ (int) ($product->total_stock ?? 0) }} un.</td>
-                        <td class="p-3">
-                            @if ($product->trashed())
-                                <span class="text-xs text-red-700">Na lixeira</span>
-                            @elseif ($product->is_active)
-                                <span class="text-xs text-emerald-700">Ativo{{ $product->is_featured ? ' · Destaque' : '' }}</span>
-                            @else
-                                <span class="text-xs text-amber-700">Inativo</span>
-                            @endif
-                        </td>
-                        <td class="p-3 text-right">
-                            @if ($product->trashed())
-                                <form method="POST" action="{{ route('admin.products.restore', $product->id) }}" class="inline">
-                                    @csrf
-                                    <button type="submit" class="underline">Restaurar</button>
-                                </form>
-                            @else
-                                <a href="{{ route('admin.products.edit', $product) }}" class="mr-2 underline">Editar</a>
-                                <form method="POST" action="{{ route('admin.products.toggle-status', $product) }}" class="mr-2 inline">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="underline">
-                                        {{ $product->is_active ? 'Desativar' : 'Ativar' }}
-                                    </button>
-                                </form>
-                                <form method="POST" action="{{ route('admin.products.destroy', $product) }}" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-red-700 underline">Excluir</button>
-                                </form>
-                            @endif
-                        </td>
+        <div class="w-full sm:w-44">
+            <label for="prod-filter-category" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Categoria</label>
+            <select id="prod-filter-category" name="category_id" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="">Todas as categorias</option>
+                @foreach ($categories as $category)
+                    <option value="{{ $category->id }}" @selected((string) ($filters['category_id'] ?? '') === (string) $category->id)>
+                        {{ $category->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="w-full sm:w-36">
+            <label for="prod-filter-status" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Status</label>
+            <select id="prod-filter-status" name="status" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="">Todos</option>
+                <option value="active" @selected(($filters['status'] ?? '') === 'active')>Ativos</option>
+                <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>Inativos</option>
+            </select>
+        </div>
+
+        <div class="w-full sm:w-36">
+            <label for="prod-filter-featured" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Destaque</label>
+            <select id="prod-filter-featured" name="featured" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="">Todos</option>
+                <option value="1" @selected(($filters['featured'] ?? '') === '1')>Em destaque</option>
+                <option value="0" @selected(($filters['featured'] ?? '') === '0')>Sem destaque</option>
+            </select>
+        </div>
+
+        <div class="w-full sm:w-40">
+            <label for="prod-filter-trashed" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Lixeira</label>
+            <select id="prod-filter-trashed" name="trashed" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="without" @selected(($filters['trashed'] ?? 'without') === 'without')>Sem lixeira</option>
+                <option value="with" @selected(($filters['trashed'] ?? '') === 'with')>Com lixeira</option>
+                <option value="only" @selected(($filters['trashed'] ?? '') === 'only')>Somente lixeira</option>
+            </select>
+        </div>
+
+        <div class="w-full sm:w-40">
+            <label for="prod-filter-sort" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Ordenar</label>
+            <select id="prod-filter-sort" name="ordenar" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="recent" @selected(($filters['ordenar'] ?? 'recent') === 'recent')>Mais recentes</option>
+                <option value="name_asc" @selected(($filters['ordenar'] ?? '') === 'name_asc')>Nome A-Z</option>
+                <option value="price_asc" @selected(($filters['ordenar'] ?? '') === 'price_asc')>Menor preço</option>
+                <option value="price_desc" @selected(($filters['ordenar'] ?? '') === 'price_desc')>Maior preço</option>
+            </select>
+        </div>
+    </x-admin.filter-bar>
+
+    <x-admin.table-card>
+        @if ($products->isEmpty())
+            <x-admin.empty-state
+                title="Nenhum produto encontrado."
+                description="Tente alterar os filtros ou cadastre um novo produto em Prata 925."
+            >
+                <x-ui.button :href="route('admin.products.create')" variant="primary" size="sm">
+                    Novo Produto
+                </x-ui.button>
+            </x-admin.empty-state>
+        @else
+            <table class="w-full min-w-[780px] text-left text-sm">
+                <thead>
+                    <tr class="border-b border-divider bg-linen/70 text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">
+                        <th class="px-5 py-3">Produto</th>
+                        <th class="px-5 py-3">Categoria</th>
+                        <th class="px-5 py-3">Preço Base</th>
+                        <th class="px-5 py-3">Variações / Estoque</th>
+                        <th class="px-5 py-3">Status</th>
+                        <th class="px-5 py-3 text-right">Ações</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="p-4 text-center text-[#52525B]">Nenhum produto encontrado.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                    @foreach ($products as $product)
+                        <tr class="hover:bg-alabaster/70">
+                            <td class="px-5 py-3.5">
+                                <p class="font-medium text-ink break-words">{{ $product->name }}</p>
+                                <p class="font-mono text-xs text-graphite">{{ $product->slug }}</p>
+                            </td>
+                            <td class="px-5 py-3.5 text-graphite">{{ $product->category?->name ?? '—' }}</td>
+                            <td class="price-tabular px-5 py-3.5 font-medium text-ink">
+                                R$ {{ number_format((float) $product->base_price, 2, ',', '.') }}
+                            </td>
+                            <td class="price-tabular px-5 py-3.5 text-graphite">
+                                {{ $product->variants_count }} var. · <span class="font-medium text-ink">{{ (int) ($product->total_stock ?? 0) }} un.</span>
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <x-admin.status-pill
+                                    :trashed="$product->trashed()"
+                                    :active="$product->is_active"
+                                    :featured="$product->is_featured"
+                                />
+                            </td>
+                            <td class="px-5 py-3.5 text-right">
+                                <div class="inline-flex flex-wrap items-center justify-end gap-3">
+                                    @if ($product->trashed())
+                                        <form method="POST" action="{{ route('admin.products.restore', $product->id) }}">
+                                            @csrf
+                                            <button type="submit" class="inline-flex min-h-[44px] items-center text-xs font-medium uppercase tracking-[0.14em] text-ink underline decoration-silver underline-offset-4 hover:decoration-ink">
+                                                Restaurar
+                                            </button>
+                                        </form>
+                                    @else
+                                        <a
+                                            href="{{ route('admin.products.edit', $product) }}"
+                                            class="inline-flex min-h-[44px] items-center text-xs font-medium uppercase tracking-[0.14em] text-ink underline decoration-silver underline-offset-4 hover:decoration-ink"
+                                        >
+                                            Editar
+                                        </a>
+                                        <form method="POST" action="{{ route('admin.products.toggle-status', $product) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="inline-flex min-h-[44px] items-center text-xs font-medium uppercase tracking-[0.14em] text-graphite underline decoration-silver underline-offset-4 hover:text-ink">
+                                                {{ $product->is_active ? 'Desativar' : 'Ativar' }}
+                                            </button>
+                                        </form>
+                                        <form
+                                            method="POST"
+                                            action="{{ route('admin.products.destroy', $product) }}"
+                                            @submit.prevent="requestConfirm($event.target, {
+                                                title: 'Mover produto para a lixeira?',
+                                                message: 'O produto deixará de aparecer na loja. O histórico de pedidos anteriores será preservado.',
+                                                actionLabel: 'Mover para lixeira',
+                                                danger: true
+                                            })"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="inline-flex min-h-[44px] items-center text-xs font-medium uppercase tracking-[0.14em] text-status-soldout underline decoration-status-soldout/40 underline-offset-4 hover:decoration-status-soldout">
+                                                Excluir
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
 
-    <div class="mt-4">{{ $products->links() }}</div>
+        @if ($products->hasPages())
+            <x-slot:footer>
+                {{ $products->links('vendor.pagination.editorial') }}
+            </x-slot:footer>
+        @endif
+    </x-admin.table-card>
 @endsection

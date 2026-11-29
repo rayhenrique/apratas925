@@ -294,6 +294,111 @@ Alpine.data('copyText', (value = null) => ({
     },
 }));
 
+Alpine.data('adminUi', () => ({
+    sidebarOpen: false,
+    confirmOpen: false,
+    confirmTitle: '',
+    confirmMessage: '',
+    confirmActionLabel: 'Confirmar',
+    confirmDanger: true,
+    _pendingForm: null,
+
+    openSidebar() {
+        this.sidebarOpen = true;
+    },
+
+    closeSidebar() {
+        this.sidebarOpen = false;
+    },
+
+    requestConfirm(form, options = {}) {
+        if (!form) {
+            return;
+        }
+
+        if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+            form.reportValidity?.();
+            return;
+        }
+
+        this._pendingForm = form;
+        this.confirmTitle = options.title || 'Confirmar ação';
+        this.confirmMessage = options.message || 'Deseja prosseguir com esta operação?';
+        this.confirmActionLabel = options.actionLabel || 'Confirmar';
+        this.confirmDanger = options.danger !== false;
+        this.confirmOpen = true;
+    },
+
+    cancelConfirm() {
+        this.confirmOpen = false;
+        this._pendingForm = null;
+    },
+
+    proceedConfirm() {
+        const form = this._pendingForm;
+        this.confirmOpen = false;
+        this._pendingForm = null;
+
+        if (form) {
+            form.submit();
+        }
+    },
+
+    closeAll() {
+        this.sidebarOpen = false;
+        this.cancelConfirm();
+    },
+
+    get hasOverlayOpen() {
+        return this.sidebarOpen || this.confirmOpen;
+    },
+}));
+
+Alpine.data('imageUploadPreview', () => ({
+    previewUrl: null,
+    fileName: '',
+    fileSize: '',
+
+    onFileChange(event) {
+        this.revoke();
+        const file = event?.target?.files?.[0];
+        if (!file) {
+            this.fileName = '';
+            this.fileSize = '';
+            return;
+        }
+
+        this.fileName = file.name;
+        this.fileSize = file.size >= 1024 * 1024
+            ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+            : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+
+        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            this.previewUrl = URL.createObjectURL(file);
+        }
+    },
+
+    clear(inputRef) {
+        this.revoke();
+        this.fileName = '';
+        this.fileSize = '';
+        if (inputRef) {
+            inputRef.value = '';
+        }
+    },
+
+    revoke() {
+        if (this.previewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+            URL.revokeObjectURL(this.previewUrl);
+        }
+        this.previewUrl = null;
+    },
+
+    destroy() {
+        this.revoke();
+    },
+}));
+
 Alpine.data('dsShowcase', () => ({
     stressMode: false,
     demoDrawerOpen: false,

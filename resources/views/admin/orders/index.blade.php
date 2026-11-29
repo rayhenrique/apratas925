@@ -2,70 +2,118 @@
 
 @section('title', 'Pedidos — Administração A. Pratas 925')
 
+@php
+    $hasFilters = ($filters['q'] ?? '') !== ''
+        || ($filters['status'] ?? '') !== ''
+        || ($filters['channel'] ?? '') !== '';
+@endphp
+
 @section('content')
-    <div class="mb-4 flex items-center justify-between">
-        <h1 class="text-xl font-medium">Pedidos</h1>
-    </div>
+    <x-admin.page-header
+        eyebrow="Operação"
+        title="Pedidos"
+        subtitle="Acompanhe reservas, confirme pagamentos manuais, atualize rastreios e gerencie notas internas."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'href' => route('admin.dashboard')],
+            ['label' => 'Pedidos'],
+        ]"
+    />
 
-    <form method="GET" action="{{ route('admin.orders.index') }}" class="mb-4 flex flex-wrap gap-2 rounded border border-[#E8E6E1] bg-white p-3 text-sm">
-        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Código, cliente, e-mail ou rastreio..."
-               class="rounded border border-[#E8E6E1] px-2.5 py-1">
-        <select name="status" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="">Todos os status</option>
-            @foreach ($statusCases as $status)
-                <option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>
-                    {{ $status->label() }}
-                </option>
-            @endforeach
-        </select>
-        <select name="channel" class="rounded border border-[#E8E6E1] px-2.5 py-1">
-            <option value="">Todos os canais</option>
-            @foreach ($channelCases as $channel)
-                <option value="{{ $channel->value }}" @selected(($filters['channel'] ?? '') === $channel->value)>
-                    {{ $channel->label() }}
-                </option>
-            @endforeach
-        </select>
-        <button type="submit" class="rounded border border-[#E8E6E1] px-3 py-1">Filtrar</button>
-    </form>
+    <x-admin.filter-bar
+        :action="route('admin.orders.index')"
+        :reset-href="route('admin.orders.index')"
+        :has-filters="$hasFilters"
+    >
+        <div class="min-w-[220px] flex-1">
+            <label for="ord-filter-q" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Buscar</label>
+            <input
+                id="ord-filter-q"
+                type="search"
+                name="q"
+                value="{{ $filters['q'] ?? '' }}"
+                placeholder="Código, cliente, e-mail ou rastreio..."
+                class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-alabaster px-3 text-base sm:text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
+            >
+        </div>
 
-    <div class="overflow-x-auto rounded border border-[#E8E6E1] bg-white">
-        <table class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b border-[#E8E6E1] text-xs uppercase text-[#52525B]">
-                    <th class="p-3">Código</th>
-                    <th class="p-3">Cliente</th>
-                    <th class="p-3">Canal</th>
-                    <th class="p-3">Status</th>
-                    <th class="p-3">Total</th>
-                    <th class="p-3">Itens</th>
-                    <th class="p-3 text-right">Ações</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-[#E8E6E1]">
-                @forelse ($orders as $order)
-                    <tr>
-                        <td class="p-3 font-medium">{{ $order->order_number }}</td>
-                        <td class="p-3">
-                            <p>{{ $order->customer_name }}</p>
-                            <p class="text-xs text-[#52525B]">{{ $order->customer_email }}</p>
-                        </td>
-                        <td class="p-3">{{ $order->checkout_channel->label() }}</td>
-                        <td class="p-3">{{ $order->status->label() }}</td>
-                        <td class="p-3">R$ {{ number_format((float) $order->total_amount, 2, ',', '.') }}</td>
-                        <td class="p-3">{{ $order->items_count }}</td>
-                        <td class="p-3 text-right">
-                            <a href="{{ route('admin.orders.show', $order) }}" class="underline">Gerenciar</a>
-                        </td>
+        <div class="w-full sm:w-48">
+            <label for="ord-filter-status" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Status</label>
+            <select id="ord-filter-status" name="status" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="">Todos os status</option>
+                @foreach ($statusCases as $status)
+                    <option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>
+                        {{ $status->label() }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="w-full sm:w-44">
+            <label for="ord-filter-channel" class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">Canal</label>
+            <select id="ord-filter-channel" name="channel" class="min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 text-base sm:text-sm text-ink focus:border-ink focus:outline-none">
+                <option value="">Todos os canais</option>
+                @foreach ($channelCases as $channel)
+                    <option value="{{ $channel->value }}" @selected(($filters['channel'] ?? '') === $channel->value)>
+                        {{ $channel->label() }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+    </x-admin.filter-bar>
+
+    <x-admin.table-card>
+        @if ($orders->isEmpty())
+            <x-admin.empty-state
+                title="Nenhum pedido encontrado."
+                description="Ajuste os filtros aplicados ou aguarde novos pedidos registrados na loja."
+            />
+        @else
+            <table class="w-full min-w-[780px] text-left text-sm">
+                <thead>
+                    <tr class="border-b border-divider bg-linen/70 text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">
+                        <th class="px-5 py-3">Código</th>
+                        <th class="px-5 py-3">Cliente</th>
+                        <th class="px-5 py-3">Canal</th>
+                        <th class="px-5 py-3">Status</th>
+                        <th class="px-5 py-3">Total</th>
+                        <th class="px-5 py-3">Itens</th>
+                        <th class="px-5 py-3 text-right">Ações</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="p-4 text-center text-[#52525B]">Nenhum pedido encontrado.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                    @foreach ($orders as $order)
+                        <tr class="hover:bg-alabaster/70">
+                            <td class="price-tabular px-5 py-3.5 font-medium text-ink">
+                                {{ $order->order_number }}
+                                <p class="text-[11px] font-normal text-graphite">{{ $order->created_at?->format('d/m/Y H:i') }}</p>
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <p class="font-medium text-ink break-words">{{ $order->customer_name }}</p>
+                                <p class="text-xs text-graphite break-all">{{ $order->customer_email }}</p>
+                            </td>
+                            <td class="px-5 py-3.5 text-graphite">{{ $order->checkout_channel->label() }}</td>
+                            <td class="px-5 py-3.5">
+                                <x-order.status-badge :status="$order->status" />
+                            </td>
+                            <td class="price-tabular px-5 py-3.5 font-medium text-ink">
+                                R$ {{ number_format((float) $order->total_amount, 2, ',', '.') }}
+                            </td>
+                            <td class="price-tabular px-5 py-3.5 text-graphite">{{ $order->items_count }}</td>
+                            <td class="px-5 py-3.5 text-right">
+                                <x-ui.button :href="route('admin.orders.show', $order)" variant="secondary" size="sm">
+                                    Gerenciar
+                                </x-ui.button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
 
-    <div class="mt-4">{{ $orders->links() }}</div>
+        @if ($orders->hasPages())
+            <x-slot:footer>
+                {{ $orders->links('vendor.pagination.editorial') }}
+            </x-slot:footer>
+        @endif
+    </x-admin.table-card>
 @endsection

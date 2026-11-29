@@ -47,12 +47,13 @@
     - [x] Aplicar o Design System editorial nas páginas de catálogo (`/produtos`), filtros/busca rápida e detalhe do produto (`/produtos/{slug}`) com seletor de numeração/variação e disponibilidade real.
   - [x] **Fase 5D — Carrinho, Checkout e Conta do Cliente**
     - [x] Aplicar o Design System editorial nas views de carrinho (`/carrinho`), checkout WhatsApp (`/checkout`), acompanhamento visitante (`/pedidos/acompanhar/{token}`), autenticação e área do cliente (`/minha-conta/pedidos`), mantendo Mercado Pago oculto enquanto `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
-  - [ ] **Fase 5E — Painel Administrativo**
-    - [ ] Refinar as views do painel `/admin` com os componentes do Design System editorial (dashboard, categorias, produtos/imagens, variações/estoque, pedidos/rastreio e configurações).
+  - [x] **Fase 5E — Painel Administrativo**
+    - [x] Refinar as views do painel `/admin` com os componentes do Design System editorial (dashboard, categorias, produtos/imagens, variações/estoque, pedidos/rastreio e configurações).
   - [ ] **Fase 5F — Auditoria Visual e Performance Frontend**
     - [ ] Validar responsividade real (`375`, `390`, `430`, `768`, `1440px`), acessibilidade, teclado, `prefers-reduced-motion`, WebView mobile, Core Web Vitals/bundle e captura de screenshots finais.
     - [ ] Refinamento do Hero, equilíbrio da vitrine desktop, legibilidade do header e validação com fotografias reais.
     - [ ] Corrigir inconsistência entre ordenação por `base_price` e preço efetivo mínimo exibido no catálogo.
+    - [ ] Otimizar consultas redundantes do `StorefrontLayoutComposer`, refinar máscaras com colagem/cursor e implementar retenção/restauração de foco nos overlays.
 
 - [ ] **Fase 6: Testes Automatizados (Pest ou PHPUnit) das Regras Centrais**
   - [ ] Testar busca rápida no catálogo, carrinho, validação de estoque e frete grátis (`0.00`).
