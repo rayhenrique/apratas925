@@ -100,6 +100,13 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
   - **Hardening de Imagens:** limitar dimensões a `4096x4096`, pixels totais (`max_pixels = 12.500.000`) e orçamento estimado de memória antes da decodificação GD; aplicar orientação EXIF em JPEG e reencodificar em canvas TrueColor limpo (removendo metadados EXIF/GPS e dados residuais, preservando qualidade e canal alfa em PNG/WebP), com `DB::afterCommit` resiliente a falhas de disco.
   - **Privacidade em Logs e Cabeçalhos:** redigir tokens (`/pedidos/acompanhar/[REDACTED]`, `/redefinir-senha/[REDACTED]`), credenciais e PII nos logs via `CustomizeSanitizedLogger` + `#[\SensitiveParameter]`, estender `sensitive.headers` às rotas de autenticação/reset, invalidar sessões ativas em banco após reset de senha e documentar sanitização de logs do Nginx e `TrustProxies` em `docs/BACKEND-AUDIT.md`.
 
+### AD-17 — Frontend Foundation, Design System Editorial e Agent Skills Locais (Fase 5A)
+- **Decisão:**
+  - Instalar exclusivamente no escopo do workspace (`.agents/skills/` + `skills-lock.json`) as 7 Agent Skills de `emilkowalski/skills` (commit `64eb3deb9a5fbfa041faf783e0bc3fd635872e9c`), sem instalação global e subordinadas estritamente às regras do projeto em `AGENTS.md` e `docs/LANDING-PAGE-SPEC.md`.
+  - Empacotar `Playfair Display` (`400/500/600`) e `Inter` (`300/400/500/600`) via `laravel-vite-plugin/fonts` (WOFF2 self-hosted no build Vite), centralizando tokens editoriais via Tailwind CSS v4 `@theme` em `resources/css/app.css`.
+  - Instalar `alpinejs` (`^3.17.5`) apenas para estado efêmero de UI (`storeUi`, `dsShowcase`) e `gsap` (`^3.15.1`) com `ScrollTrigger` restrito a `opacity`/`transform`, sem `pin`/scroll-jacking e respeitando `prefers-reduced-motion: reduce`; manter 100% dos fluxos essenciais funcionais sem JS (progressive enhancement SSR).
+  - Padronizar componentes Blade em `resources/views/components/ui/*` (`button`, `input`, `select`, `badge`, `alert`, `validation-summary`, `price`, `product-media`, `section-heading`) e expor o showcase `/_design-system` exclusivamente em `local`/`testing` (rota inexistente e `404` em `production`).
+
 ---
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)

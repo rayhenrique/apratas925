@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS** e **Vite** (com **Alpine.js** e **GSAP** previstos para a camada de interface da Fase 5).
 
-> **Estado atual do projeto:** Fases 1, 2, 3 e **4 (4A, 4B, 4C, 4D e 4E)** concluídas (setup base, isolamento MySQL, models/enums/factories, autenticação nativa, `OrderPolicy`, catálogo/busca, `CartService` com Session Blocking, `OrderService` transacional, `CheckoutController`, `WhatsAppCheckoutService`, consulta visitante por token de 256 bits, back-end administrativo completo em `/admin` e auditoria/hardening de segurança, concorrência e imagens em [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md)). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E) e **5A (Frontend Foundation & Design System)** concluídas (tokens Tailwind v4 `@theme`, fontes self-hosted `Playfair Display` + `Inter`, Alpine.js UI-only, GSAP + ScrollTrigger com `prefers-reduced-motion`, componentes `<x-ui.*>`, showcase local `/_design-system` e Agent Skills locais em `.agents/skills/`). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 
@@ -144,4 +144,5 @@ Antes de expor a aplicação na VPS, aplique obrigatoriamente as configurações
 - [`docs/DATABASE-SCHEMA.md`](docs/DATABASE-SCHEMA.md) — Especificação das tabelas, FKs e índices
 - [`docs/ARCHITECTURE-DECISIONS.md`](docs/ARCHITECTURE-DECISIONS.md) — Decisões técnicas aprovadas e pendências
 - [`docs/BACKEND-AUDIT.md`](docs/BACKEND-AUDIT.md) — Auditoria de segurança, concorrência e integridade (Fase 4E)
+- [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — Tokens, tipografia, componentes Blade e motion (Fase 5A)
 - [`docs/TASKS.md`](docs/TASKS.md) — Plano de execução sequencial

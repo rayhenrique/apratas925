@@ -37,11 +37,20 @@
     - [ ] Criar `MercadoPagoService` e `MercadoPagoWebhookController` (PIX/Cartão, registro de transação e webhook idempotente quando `CHECKOUT_MERCADO_PAGO_ENABLED=true`).
 
 - [ ] **Fase 5: Views Blade, Design Editorial Mobile-First, Alpine.js e GSAP**
-  - [ ] Instalar `gsap` via npm (`npm install gsap`) e configurar `resources/js/app.js` / `resources/js/animations.js` com `ScrollTrigger` e respeito a `prefers-reduced-motion`.
-  - [ ] Implementar `layouts/app.blade.php` e componentes da Home (`components/sections/*` e `components/product-card.blade.php`) seguindo `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
-  - [ ] Integrar Alpine.js para Menu Mobile Drawer, Modal de Busca Rápida (`GET /produtos?q=...`) e Gaveta do Carrinho (consumindo dados do `CartService`).
-  - [ ] Desenvolver página de catálogo, detalhe do produto com seletor de numeração/variação e tela de checkout com seleção entre **Mercado Pago (PIX / Cartão)** e **Finalizar pelo WhatsApp**.
-  - [ ] Desenvolver área de pedidos do cliente e painel admin (catálogo/variações/estoque, pedidos/status/rastreio, configuração do WhatsApp).
+  - [x] **Fase 5A — Foundation / Design System**
+    - [x] Revisar e instalar no escopo do workspace (`.agents/skills/` + `skills-lock.json`) as 7 Agent Skills de `emilkowalski/skills` (`emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `review-animations`, `mobile-native`, `break-ui`) e registrar diretrizes seletivas em `AGENTS.md`.
+    - [x] Instalar `alpinejs` e `gsap` via npm, configurar carregamento otimizado de `Playfair Display` + `Inter` no Vite (`laravel-vite-plugin/fonts`), tokens centralizados via Tailwind CSS v4 `@theme` (`resources/css/app.css`), `resources/js/animations.js` (`ScrollTrigger` + `prefers-reduced-motion`) e `resources/js/app.js` (Alpine.js somente UI).
+    - [x] Criar componentes Blade reutilizáveis (`resources/views/components/ui/*`), `docs/DESIGN-SYSTEM.md` e showcase visual exclusivo de `local`/`testing` (`/_design-system`, `404` em produção) com stress test (`break-ui`).
+  - [ ] **Fase 5B — Home Editorial**
+    - [ ] Implementar `layouts/app.blade.php`, componentes da Home (`components/sections/*`, `components/product-card.blade.php`) e interatividade Alpine.js (Menu Mobile Drawer, Modal de Busca Rápida e Gaveta do Carrinho) seguindo `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
+  - [ ] **Fase 5C — Catálogo e Detalhe de Produto**
+    - [ ] Aplicar o Design System editorial nas páginas de catálogo (`/produtos`), filtros/busca rápida e detalhe do produto (`/produtos/{slug}`) com seletor de numeração/variação e disponibilidade real.
+  - [ ] **Fase 5D — Carrinho, Checkout e Conta do Cliente**
+    - [ ] Aplicar o Design System editorial nas views de carrinho (`/carrinho`), checkout WhatsApp (`/checkout`), acompanhamento visitante (`/pedidos/acompanhar/{token}`), autenticação e área do cliente (`/minha-conta/pedidos`), mantendo Mercado Pago oculto enquanto `CHECKOUT_MERCADO_PAGO_ENABLED=false`.
+  - [ ] **Fase 5E — Painel Administrativo**
+    - [ ] Refinar as views do painel `/admin` com os componentes do Design System editorial (dashboard, categorias, produtos/imagens, variações/estoque, pedidos/rastreio e configurações).
+  - [ ] **Fase 5F — Auditoria Visual e Performance Frontend**
+    - [ ] Validar responsividade real (`375`, `390`, `430`, `768`, `1440px`), acessibilidade, teclado, `prefers-reduced-motion`, WebView mobile, Core Web Vitals/bundle e captura de screenshots finais.
 
 - [ ] **Fase 6: Testes Automatizados (Pest ou PHPUnit) das Regras Centrais**
   - [ ] Testar busca rápida no catálogo, carrinho, validação de estoque e frete grátis (`0.00`).

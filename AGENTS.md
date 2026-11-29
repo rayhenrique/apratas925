@@ -26,3 +26,8 @@
 
 ## Acompanhamento de Progresso
 - A cada etapa concluída do `docs/TASKS.md`, atualize o arquivo marcando `[x]` no item correspondente.
+
+## Agent Skills de Frontend (`.agents/skills/`)
+- As skills instaladas no workspace (`emil-design-eng`, `animate`, `choreograph`, `animation-performance`, `review-animations`, `mobile-native`, `break-ui`) servem como referência seletiva para refinamento de UI, motion, ergonomia mobile e stress tests visuais nas etapas de frontend (Fase 5+).
+- Use-as apenas quando relevantes à tarefa: `emil-design-eng` (polimento de componentes), `animate`/`choreograph`/`animation-performance`/`review-animations` (motion e auditoria de animações), `mobile-native` (toque, viewport e comportamento mobile), `break-ui` (dados extremos e overflow).
+- **Precedência obrigatória:** `AGENTS.md`, `docs/LANDING-PAGE-SPEC.md`, `docs/IMPLEMENTATION-PROMPT.md`, `docs/DESIGN-SYSTEM.md` e `docs/ARCHITECTURE-DECISIONS.md` sempre prevalecem sobre recomendações externas. Nunca introduza React, Vue, Framer Motion ou bibliotecas externas de UI; preserve estritamente Laravel SSR + Blade + Tailwind CSS v4 + Alpine.js (somente estado de UI) + GSAP (ScrollTrigger).

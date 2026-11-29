@@ -14,6 +14,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\DesignSystemController;
 use App\Http\Controllers\GuestOrderController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProductController;
@@ -205,3 +206,7 @@ Route::middleware(['auth', 'admin', 'sensitive.headers'])
         Route::get('/configuracoes', [AdminStoreSettingController::class, 'edit'])->name('settings.edit');
         Route::put('/configuracoes', [AdminStoreSettingController::class, 'update'])->name('settings.update');
     });
+
+if (app()->environment(['local', 'testing'])) {
+    Route::get('/_design-system', DesignSystemController::class)->name('design-system.showcase');
+}
