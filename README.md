@@ -2,7 +2,7 @@
 
 E-commerce editorial minimalista para joias em Prata 925, construído em **Laravel (PHP 8.4)**, **MySQL 8.4+**, **Blade**, **Tailwind CSS**, **Vite**, **Alpine.js** (estado de UI) e **GSAP (ScrollTrigger)**.
 
-> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E), **5A (Frontend Foundation & Design System)** e **5B (Home Editorial)** concluídas (layout público reutilizável `layouts/app.blade.php`, header sticky, menu mobile drawer, modal de busca rápida, gaveta do carrinho com dados reais do `CartService`, `<x-product-card />` 4:5 com fallback `A.925` e as 7 seções editoriais integradas aos dados reais). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
+> **Estado atual do projeto:** Fases 1, 2, 3, 4 (4A–4E), **5A (Frontend Foundation & Design System)**, **5B (Home Editorial)** e **5C (Catálogo e Detalhe de Produto)** concluídas (catálogo `/produtos` em `layouts/app.blade.php` com busca, filtros mobile/desktop, ordenação e paginação editorial; detalhe `/produtos/{slug}` com galeria 4:5 responsiva, fallback `A.925`, seletor acessível de variações/numerações, preço/estoque dinâmicos sem risco ao servidor, barra mobile ao rolar e fluxo funcional sem JS). O checkout via **Mercado Pago** permanece postergado para a etapa de VPS (`CHECKOUT_MERCADO_PAGO_ENABLED=false`) e a recuperação de senha opera localmente com `MAIL_MAILER=log`.
 
 ---
 

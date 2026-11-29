@@ -81,7 +81,7 @@
                     @auth
                         <li>
                             <a
-                                href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('account.index') }}"
+                                href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('account.orders.index') }}"
                                 class="inline-flex min-h-[44px] items-center text-sm text-graphite transition-colors duration-200 hover:text-ink"
                             >
                                 {{ auth()->user()->isAdmin() ? 'Painel Admin' : 'Minha conta' }}

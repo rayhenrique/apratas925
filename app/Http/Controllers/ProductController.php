@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Catalog\ProductCatalogRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariant;
+use App\Models\StoreSetting;
 use App\Services\CartService;
+use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -67,16 +72,24 @@ class ProductController extends Controller
         };
 
         $products = $query->paginate(12)->withQueryString();
+        $storeSettings = $this->resolveStoreSettings();
 
         return view('products.index', [
             'products' => $products,
             'categories' => $categories,
+            'activeCategory' => $categorySlug !== null ? $categories->firstWhere('slug', $categorySlug) : null,
             'filters' => [
                 'q' => $request->validated('q'),
                 'categoria' => $categorySlug,
                 'ordenar' => $sort,
             ],
+            'storeSettings' => $storeSettings,
             'cartSummary' => $cartService->summary(),
+            'whatsappConciergeUrl' => $this->buildWhatsappUrl(
+                $storeSettings,
+                'Olá! Gostaria de ajuda para escolher uma joia em Prata 925 na A. Pratas 925.'
+            ),
+            'mercadoPagoEnabled' => (bool) config('store.checkout.mercado_pago_enabled', false),
         ]);
     }
 
@@ -88,15 +101,173 @@ class ProductController extends Controller
             ->whereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->active())
             ->with([
                 'category',
-                'images',
+                'images' => fn (HasMany $imageQuery) => $imageQuery
+                    ->orderByDesc('is_primary')
+                    ->orderBy('sort_order')
+                    ->orderBy('id'),
                 'primaryImage',
                 'variants' => fn (HasMany $variantQuery) => $variantQuery->active()->orderBy('id'),
             ])
             ->firstOrFail();
 
+        $categories = Category::query()
+            ->active()
+            ->ordered()
+            ->orderBy('id')
+            ->get();
+
+        $storeSettings = $this->resolveStoreSettings();
+
+        $relatedProducts = Product::query()
+            ->active()
+            ->where('category_id', $product->category_id)
+            ->whereKeyNot($product->id)
+            ->with([
+                'category',
+                'primaryImage',
+                'variants' => fn (HasMany $variantQuery) => $variantQuery->active()->orderBy('id'),
+            ])
+            ->orderByDesc('is_featured')
+            ->orderByDesc('id')
+            ->limit(4)
+            ->get();
+
+        $galleryImages = $this->buildGalleryImages($product);
+        $variantOptions = $this->buildVariantOptions($product);
+        $defaultVariant = $variantOptions->firstWhere('in_stock', true);
+
         return view('products.show', [
             'product' => $product,
+            'categories' => $categories,
+            'storeSettings' => $storeSettings,
             'cartSummary' => $cartService->summary(),
+            'galleryImages' => $galleryImages,
+            'variantOptions' => $variantOptions,
+            'defaultVariantId' => $defaultVariant['id'] ?? null,
+            'relatedProducts' => $relatedProducts,
+            'whatsappConciergeUrl' => $this->buildWhatsappUrl(
+                $storeSettings,
+                'Olá! Gostaria de ajuda para escolher uma joia em Prata 925 na A. Pratas 925.'
+            ),
+            'whatsappProductUrl' => $this->buildWhatsappUrl(
+                $storeSettings,
+                "Olá! Gostaria de tirar dúvidas sobre a peça {$product->name} (Prata {$product->material_purity}) na A. Pratas 925."
+            ),
+            'mercadoPagoEnabled' => (bool) config('store.checkout.mercado_pago_enabled', false),
         ]);
+    }
+
+    private function resolveStoreSettings(): StoreSetting
+    {
+        return StoreSetting::query()->orderBy('id')->first() ?? new StoreSetting([
+            'whatsapp_number' => (string) config('store.whatsapp_number', ''),
+            'free_shipping_label' => (string) config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil'),
+        ]);
+    }
+
+    private function buildWhatsappUrl(StoreSetting $storeSettings, string $message): ?string
+    {
+        if (! (bool) config('store.checkout.whatsapp_enabled', true)) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', (string) $storeSettings->whatsapp_number) ?? '';
+
+        if (preg_match('/^[1-9]\d{11,14}$/', $digits) !== 1) {
+            return null;
+        }
+
+        if (app()->environment('production') && StoreSettingSeeder::isPlaceholderWhatsapp($digits)) {
+            return null;
+        }
+
+        return 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
+    }
+
+    /**
+     * @return Collection<int, array{id: int, url: string, alt: string, is_primary: bool}>
+     */
+    private function buildGalleryImages(Product $product): Collection
+    {
+        return $product->images
+            ->filter(function (ProductImage $image): bool {
+                $path = trim((string) $image->path);
+
+                if ($path === '' || str_contains($path, '..')) {
+                    return false;
+                }
+
+                return trim($image->publicUrl()) !== '';
+            })
+            ->values()
+            ->map(fn (ProductImage $image): array => [
+                'id' => (int) $image->id,
+                'url' => $image->publicUrl(),
+                'alt' => trim((string) $image->alt_text) !== ''
+                    ? trim((string) $image->alt_text)
+                    : "{$product->name} — Prata {$product->material_purity}",
+                'is_primary' => (bool) $image->is_primary,
+            ]);
+    }
+
+    /**
+     * @return Collection<int, array{
+     *     id: int,
+     *     label: string,
+     *     sku: string,
+     *     price: string,
+     *     price_formatted: string,
+     *     stock_quantity: int,
+     *     in_stock: bool,
+     *     low_stock: bool,
+     *     max_quantity: int
+     * }>
+     */
+    private function buildVariantOptions(Product $product): Collection
+    {
+        $lowStockThreshold = max(1, (int) config('store.admin.low_stock_threshold', 3));
+        $maxUnitsPerOrder = max(1, (int) config('store.orders.max_units_per_order', 50));
+
+        return $product->variants
+            ->filter(fn (ProductVariant $variant): bool => $variant->is_active && ! $variant->trashed())
+            ->values()
+            ->map(function (ProductVariant $variant) use ($product, $lowStockThreshold, $maxUnitsPerOrder): array {
+                $rawPrice = $variant->price_override !== null
+                    ? (string) $variant->price_override
+                    : (string) $product->base_price;
+
+                try {
+                    $cents = CartService::decimalToCents($rawPrice);
+                } catch (\InvalidArgumentException) {
+                    $cents = CartService::decimalToCents((string) $product->base_price);
+                }
+
+                $decimalPrice = CartService::centsToDecimal($cents);
+                $stock = max(0, (int) $variant->stock_quantity);
+                $inStock = $stock > 0;
+
+                return [
+                    'id' => (int) $variant->id,
+                    'label' => (string) $variant->label,
+                    'sku' => (string) $variant->sku,
+                    'price' => $decimalPrice,
+                    'price_formatted' => $this->formatCentsAsBrl($cents),
+                    'stock_quantity' => $stock,
+                    'in_stock' => $inStock,
+                    'low_stock' => $inStock && $stock <= $lowStockThreshold,
+                    'max_quantity' => $inStock ? min($stock, $maxUnitsPerOrder) : 0,
+                ];
+            });
+    }
+
+    private function formatCentsAsBrl(int $cents): string
+    {
+        $sign = $cents < 0 ? '- ' : '';
+        $abs = abs($cents);
+        $intPart = intdiv($abs, 100);
+        $decPart = str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
+        $intFormatted = number_format($intPart, 0, ',', '.');
+
+        return "{$sign}R$ {$intFormatted},{$decPart}";
     }
 }

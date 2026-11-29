@@ -31,21 +31,22 @@
         : (string) $product->base_price;
     $hasPriceRange = $effectivePricesCents->count() > 1;
 
-    $imageSrc = $product->primaryImage?->publicUrl();
+    $imagePath = trim((string) ($product->primaryImage?->path ?? ''));
+    $imageSrc = ($imagePath !== '' && ! str_contains($imagePath, '..')) ? $product->primaryImage?->publicUrl() : null;
     $imageAlt = $product->primaryImage?->alt_text ?: "{$product->name} — Prata {$product->material_purity}";
 
-    $topBadge = $isAvailable ? "Prata {$product->material_purity}" : 'Esgotado';
-    $topBadgeVariant = $isAvailable ? 'silver' : 'sold-out';
+    $topBadge = $isAvailable ? null : 'Esgotado';
+    $topBadgeVariant = 'sold-out';
 
     $variantsCount = $inStockVariants->count();
 @endphp
 
 <article {{ $attributes->merge([
-    'class' => 'group editorial-card-hover flex min-w-0 flex-col rounded-[4px] border border-hairline bg-surface p-2.5 sm:p-3',
+    'class' => 'group flex min-w-0 flex-col',
 ]) }}>
     <a
         href="{{ route('products.show', $product->slug) }}"
-        class="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        class="block rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         aria-label="Ver detalhes de {{ $product->name }}"
     >
         <x-ui.product-media
@@ -54,12 +55,12 @@
             :badge="$topBadge"
             :badge-variant="$topBadgeVariant"
             :priority="$priority"
-            class="[@media(hover:hover)_and_(pointer:fine)]:group-hover:[&_img]:scale-[1.02]"
+            class="transition-colors duration-200 [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-silver [@media(hover:hover)_and_(pointer:fine)]:group-hover:[&_img]:scale-[1.02]"
         />
     </a>
 
-    <div class="mt-3.5 flex flex-1 flex-col justify-between gap-3 px-0.5 pb-0.5">
-        <div class="space-y-1.5">
+    <div class="mt-3.5 flex flex-1 flex-col justify-between gap-2.5">
+        <div class="space-y-1">
             @if ($product->category)
                 <p class="truncate text-[10px] font-medium uppercase tracking-[0.18em] text-graphite">
                     {{ $product->category->name }}
@@ -86,7 +87,7 @@
             @endif
         </div>
 
-        <div class="space-y-2 border-t border-divider/70 pt-2.5">
+        <div class="space-y-1.5 border-t border-divider/60 pt-2.5">
             <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                 @if ($hasPriceRange)
                     <span class="text-[11px] text-graphite">A partir de</span>
@@ -96,9 +97,13 @@
 
             <div class="flex items-center justify-between gap-2">
                 @if (! $isAvailable)
-                    <x-ui.badge variant="sold-out">Esgotado</x-ui.badge>
+                    <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-status-soldout">
+                        Esgotado
+                    </span>
                 @elseif ($totalStock <= $lowStockThreshold)
-                    <x-ui.badge variant="low-stock">Últimas unidades</x-ui.badge>
+                    <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-status-low">
+                        Últimas unidades
+                    </span>
                 @else
                     <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-status-available">
                         Disponível
