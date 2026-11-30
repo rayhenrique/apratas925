@@ -1,6 +1,18 @@
 {
-    "current_version": "v0.6.0",
+    "current_version": "v0.7.0",
     "releases": [
+        {
+            "version": "v0.7.0",
+            "release_date": "2026-11-30",
+            "title": "Estatísticas de audiência e refinamento de privacidade",
+            "summary": "O painel pode mostrar como as pessoas chegam à loja e quais joias recebem mais atenção. Você escolhe quando iniciar a medição.",
+            "highlights": [
+                "Ative ou desative a audiência nas Configurações da Loja após a homologação da avaliação de privacidade.",
+                "Compare visitas, páginas mais vistas, cliques no WhatsApp e pedidos em períodos de 7, 14, 30 ou 90 dias.",
+                "O aviso de cookies ocupa menos espaço e deixa os botões de compra livres."
+            ],
+            "show_modal": true
+        },
         {
             "version": "v0.6.0",
             "release_date": "2026-11-30",

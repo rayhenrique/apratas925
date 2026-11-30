@@ -39,6 +39,18 @@
                     <p>Ao prosseguir pelo WhatsApp, o aplicativo recebe a mensagem com os itens, o código e os valores do pedido. O atendimento por lá também se sujeita às políticas do serviço. Podemos compartilhar dados necessários com fornecedores de hospedagem, comunicação ou entrega, quando usados para executar o serviço, e com autoridades quando houver obrigação legal.</p>
                 </section>
                 <section class="space-y-2">
+                    <h2 class="font-display text-xl text-ink">Audiência da loja</h2>
+                    @if (\App\Services\StorefrontAudience::enabled())
+                        <p>Contabilizamos visualizações das páginas públicas, entradas na vitrine e cliques em links de WhatsApp para entender o uso da loja. Guardamos totais diários por página, produto, coleção, tipo de dispositivo ou domínio externo de origem, conforme a interação. Guardamos o domínio sem o endereço completo da página de origem.</p>
+                        @if (\App\Services\StorefrontAudience::estimatesUniques())
+                            <p>Para estimar quantos grupos diferentes visitaram a loja no período, usamos em memória um trecho da rede e o tipo de dispositivo. Guardamos somente resumos numéricos diários. Redes compartilhadas e mudanças de conexão podem afetar a estimativa.</p>
+                        @endif
+                        <p>Os dados de audiência são eliminados após 90 dias. A medição dispensa cookies analíticos. Endereços IP completos, detalhes completos do navegador, termos de busca e histórico individual ficam fora das estatísticas. Os sinais “Não rastrear” e Global Privacy Control são respeitados quando enviados pelo navegador.</p>
+                    @else
+                        <p>A medição de audiência está desativada.</p>
+                    @endif
+                </section>
+                <section class="space-y-2">
                     <h2 class="font-display text-xl text-ink">Guarda, proteção e seus direitos</h2>
                     <p>Os dados são mantidos enquanto necessários à finalidade, às obrigações legais ou ao exercício regular de direitos. A eliminação é analisada conforme a <a class="underline" href="https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html">LGPD</a>. Registros sujeitos a retenção obrigatória são preservados. A loja usa controles de acesso e protege o acompanhamento de pedidos com acesso restrito.</p>
                     <p>Use a página de <a class="underline" href="{{ route('legal.contato') }}#privacidade">Contato e privacidade</a> para solicitar confirmação de tratamento, acesso, correção, eliminação, informação sobre compartilhamentos e outros direitos aplicáveis. Podemos pedir informações proporcionais para confirmar a titularidade. Evite enviar senhas ou documentos antes de receber orientações.</p>
@@ -49,7 +61,10 @@
                     <h2 class="font-display text-xl text-ink">Cookies essenciais</h2>
                     <p>O cookie de sessão mantém a navegação, a sacola e a autenticação. O cookie XSRF-TOKEN ajuda a proteger formulários contra falsificação de requisições. Se você escolher manter a conta conectada, um cookie de autenticação permite reconhecer a sessão nas próximas visitas.</p>
                     <p>Esta aplicação não usa cookies opcionais de publicidade ou medição. Você pode apagar ou bloquear cookies no navegador. Isso pode encerrar a sessão ou impedir o uso da sacola e de formulários.</p>
-                    <p>O botão “Entendi” guarda no navegador apenas a informação de que o aviso foi fechado. Essa informação não autoriza rastreamento. Você pode apagá-la ao limpar os dados deste site no navegador.</p>
+                    <p>Ao fechar o aviso ou clicar em “Entendi”, o navegador guarda apenas a dispensa da mensagem. Essa informação não autoriza rastreamento. Você pode apagá-la ao limpar os dados deste site no navegador.</p>
+                    @if (\App\Services\StorefrontAudience::enabled())
+                        <p>A medição de audiência reúne totais de entradas, visualizações e cliques sem cookies analíticos. Consulte a Política de Privacidade para saber como esses totais são gerados e por quanto tempo são guardados.</p>
+                    @endif
                     <p>Veja a <a class="underline" href="{{ route('legal.politica-de-privacidade') }}">Política de Privacidade</a> e o <a class="underline" href="https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia_orientativo_cookies_e_protecao_de_dados_pessoais">guia de cookies da ANPD</a>.</p>
                 </section>
                 @break

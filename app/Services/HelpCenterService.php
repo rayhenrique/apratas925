@@ -221,6 +221,10 @@ class HelpCenterService
                         'question' => 'Como peço acesso, correção ou exclusão dos meus dados?',
                         'answer' => 'No rodapé, abra Contato e procure Solicitações de privacidade. A confirmação de titularidade e eventuais obrigações legais de guarda são analisadas pela loja.',
                     ],
+                    [
+                        'question' => 'O que acontece quando fecho o aviso de cookies?',
+                        'answer' => 'O navegador lembra apenas que você fechou o aviso. Você pode continuar usando a loja normalmente. Para saber como a loja usa cookies, consulte a Política de Cookies.',
+                    ],
                 ],
             ],
             [

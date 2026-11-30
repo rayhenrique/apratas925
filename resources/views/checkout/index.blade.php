@@ -353,6 +353,7 @@
 
                         <x-ui.button
                             type="submit"
+                            data-cookie-priority
                             variant="primary"
                             size="lg"
                             :full-width="true"

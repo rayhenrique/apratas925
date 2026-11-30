@@ -8,10 +8,12 @@ use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\CartService;
+use App\Services\StorefrontAudience;
 use App\View\Composers\StorefrontLayoutComposer;
 use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
@@ -53,6 +55,9 @@ class ProductController extends Controller
         $categories = $layoutComposer->resolveCategories();
         $categoriesById = $categories->keyBy('id');
         $activeCategory = $categorySlug !== null ? $categories->firstWhere('slug', $categorySlug) : null;
+        if ($activeCategory !== null && StorefrontAudience::enabled()) {
+            request()->attributes->set('audience_category_id', $activeCategory->id);
+        }
 
         $query = Product::query()
             ->active()
@@ -124,6 +129,7 @@ class ProductController extends Controller
 
     public function show(
         string $slug,
+        Request $request,
         CartService $cartService,
         StorefrontLayoutComposer $layoutComposer,
     ): View {
@@ -143,6 +149,10 @@ class ProductController extends Controller
                 'variants' => fn (HasMany $variantQuery) => $variantQuery->active()->orderBy('id'),
             ])
             ->firstOrFail();
+
+        if (StorefrontAudience::enabled()) {
+            $request->attributes->set('audience_product_id', $product->id);
+        }
 
         $product->setRelation('category', $categoriesById->get($product->category_id));
         $product->setRelation('primaryImage', $product->images->firstWhere('is_primary', true));

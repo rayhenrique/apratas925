@@ -88,5 +88,40 @@
                 </div>
             </form>
         </x-admin.section-card>
+
+        <div id="audiencia" class="scroll-mt-24">
+            <x-admin.section-card title="Audiência da loja">
+                <form method="POST" action="{{ route('admin.settings.audience.update') }}" class="space-y-4">
+                    @csrf
+                    @method('PUT')
+
+                    <x-ui.select
+                        name="mode"
+                        label="Modo de medição"
+                        :selected="$setting->audienceMode()"
+                        :options="[
+                            'off' => 'Desativada',
+                            'basic' => 'Estatísticas básicas',
+                            'estimated' => 'Estatísticas básicas e estimativa de únicos',
+                        ]"
+                        hint="A coleta inicia desativada. Escolha apenas o modo coberto pela avaliação de legítimo interesse homologada."
+                    />
+
+                    <label class="flex min-h-[44px] items-start gap-2 py-2 text-sm text-graphite">
+                        <input type="checkbox" name="approval" value="1" @checked(old('approval')) @error('approval') aria-invalid="true" aria-describedby="audience-approval-error" @enderror class="mt-1 size-4 shrink-0 accent-ink">
+                        <span>Confirmo que a avaliação de legítimo interesse para o modo selecionado foi homologada. Marque apenas ao ativar a medição.</span>
+                    </label>
+                    @error('approval')
+                        <p id="audience-approval-error" role="alert" class="text-sm text-status-soldout">{{ $message }}</p>
+                    @enderror
+
+                    @if ($setting->audienceMode() !== 'off')
+                        <p class="text-sm text-graphite">Última confirmação registrada em {{ $setting->audience_approved_at->format('d/m/Y H:i') }}.</p>
+                    @endif
+
+                    <x-ui.button type="submit" variant="primary" size="sm">Salvar medição de audiência</x-ui.button>
+                </form>
+            </x-admin.section-card>
+        </div>
     </div>
 @endsection

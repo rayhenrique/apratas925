@@ -11,6 +11,8 @@ class StoreSetting extends Model
     /** @use HasFactory<StoreSettingFactory> */
     use HasFactory;
 
+    public const AUDIENCE_MODES = ['off', 'basic', 'estimated'];
+
     /**
      * @var list<string>
      */
@@ -43,6 +45,15 @@ class StoreSetting extends Model
             'whatsapp_number' => 'string',
             'free_shipping_label' => 'string',
             'business_details' => 'array',
+            'audience_mode' => 'string',
+            'audience_approved_at' => 'datetime',
         ];
+    }
+
+    public function audienceMode(): string
+    {
+        return $this->audience_approved_at !== null && in_array($this->audience_mode, self::AUDIENCE_MODES, true)
+            ? $this->audience_mode
+            : 'off';
     }
 }

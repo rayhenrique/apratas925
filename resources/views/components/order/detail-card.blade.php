@@ -67,6 +67,7 @@
                 <div>
                     <x-ui.button
                         :href="$whatsappUrl"
+                        data-cookie-priority
                         variant="primary"
                         size="lg"
                         target="_blank"

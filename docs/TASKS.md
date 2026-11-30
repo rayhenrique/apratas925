@@ -36,6 +36,8 @@
 - [x] Adicionar Dados empresariais no painel e aviso informativo de cookies essenciais.
 - [ ] Cadastrar os dados autorizados em produção, regularizar o CNPJ e homologar as minutas e condições comerciais com o proprietário.
 - [ ] Avaliar a necessidade de CPF quando houver exigência fiscal, logística ou de integração com Mercado Pago.
+- [x] **v0.7.0: Estatísticas de audiência e refinamento de privacidade**. Medição agregada com controle no painel e aviso de cookies discreto.
+- [ ] Homologar a avaliação de legítimo interesse antes de ativar cada modo de audiência.
 
 - [ ] **Fase 9: Mercado Pago após homologação com o proprietário**
   - [ ] Definir o escopo de PIX e cartão com o proprietário, implementar e homologar a integração em Sandbox. Preservar a arquitetura, as migrations e a flag desativada até a aprovação da operação.

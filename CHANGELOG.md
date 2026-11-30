@@ -9,6 +9,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não publicado]
 
+## [v0.7.0] - 2026-11-30
+
+**Estatísticas de audiência e refinamento de privacidade**
+
+- Reposiciona o aviso de cookies em uma caixa discreta que preserva os botões principais da loja e mantém a dispensa local.
+- Adiciona estatísticas agregadas de audiência ao painel, incluindo origens por domínio, estimativa opcional de visitantes únicos por período e conversão agregada de pedidos. A coleta começa desativada e mantém 90 dias.
+- Permite ativar, selecionar ou interromper a medição no painel. Qualquer ativação requer confirmação da homologação para o modo escolhido.
+
 ## [v0.6.0] - 2026-11-30
 
 **Privacidade, transparência e experiência de compra**

@@ -456,6 +456,7 @@
                                         <div class="flex-1" x-ref="primaryCta">
                                             <x-ui.button
                                                 type="submit"
+                                                data-cookie-priority
                                                 variant="primary"
                                                 size="lg"
                                                 :full-width="true"
@@ -584,6 +585,7 @@
         @if ($isAvailable && $variantOptions->isNotEmpty())
             <div
                 x-show="showStickyCta"
+                data-cookie-priority="bottom"
                 x-cloak
                 x-transition:enter="transition duration-200 ease-[var(--ease-editorial)]"
                 x-transition:enter-start="translate-y-full opacity-0"

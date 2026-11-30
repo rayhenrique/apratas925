@@ -105,6 +105,7 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
         RateLimiter::for('guest-order-lookup', fn (Request $request): Limit => Limit::perMinute(30)->by($request->ip()));
+        RateLimiter::for('audience-whatsapp', fn (): Limit => Limit::perMinute(300)->by('storefront-audience'));
 
         DB::prohibitDestructiveCommands($this->app->environment('production'));
 

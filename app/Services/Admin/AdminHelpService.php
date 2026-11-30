@@ -106,6 +106,8 @@ class AdminHelpService
                 'steps' => [
                     'Observe no topo os quatro cartões principais: total de produtos cadastrados, variações com estoque baixo, valor acumulado de vendas confirmadas e pedidos aguardando atendimento no WhatsApp.',
                     'Utilize a faixa de "Atalhos rápidos" para abrir diretamente os pedidos pendentes, os itens com estoque baixo, o cadastro de nova joia ou as configurações do WhatsApp.',
+                    'Em Audiência da loja, escolha 7, 14, 30 ou 90 dias para consultar visualizações, origens, dispositivos e itens mais vistos. Os cartões de hoje, ontem e dos últimos 30 dias mantêm seus próprios recortes. Quando disponíveis, os visitantes únicos são uma estimativa.',
+                    'A medição começa desativada. Em Configurações da Loja → Audiência da loja, escolha o modo liberado na avaliação de legítimo interesse e confirme a homologação. Para interromper, escolha Desativada e salve.',
                     'Consulte o quadro "Pedidos por Status" para filtrar com um clique todos os pedidos em cada etapa da operação e o quadro "Alertas de Estoque Baixo" para ir direto à reposição da peça.',
                 ],
                 'attention' => 'O indicador de Vendas Confirmadas contabiliza apenas pedidos com pagamento já confirmado (Pagos, Enviados ou Entregues), sem somar reservas ainda não pagas.',
@@ -409,6 +411,14 @@ class AdminHelpService
                 'title' => 'Dados empresariais, atendimento e atualizações',
                 'description' => 'Cadastro da loja, número de atendimento e consulta às melhorias publicadas.',
                 'items' => [
+                    [
+                        'question' => 'Como entendo os cliques no WhatsApp e as visualizações do painel?',
+                        'answer' => 'Na seção Audiência da loja, escolha um período para ver os totais e abra Como os indicadores são calculados. Cliques no WhatsApp contam interações nos links da vitrine. Pedidos realizados e pagamentos são contados pelas datas de registro e confirmação. A medição de audiência só começa após a aprovação do responsável.',
+                        'module_label' => 'Dashboard',
+                        'module_route' => 'admin.dashboard',
+                        'manual_chapter_id' => 'dashboard',
+                        'manual_chapter_label' => 'Capítulo 01 — Dashboard',
+                    ],
                     [
                         'question' => 'Onde atualizo os dados empresariais da loja?',
                         'answer' => 'Abra Configurações da Loja e preencha Dados empresariais com as informações autorizadas para divulgação. Deixe o CNPJ em branco até obter o número oficial.',

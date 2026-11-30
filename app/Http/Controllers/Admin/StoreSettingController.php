@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\Admin\AdminDomainException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateAudienceSettingsRequest;
 use App\Http\Requests\Admin\UpdateStoreSettingRequest;
 use App\Models\StoreSetting;
 use App\Services\Admin\StoreSettingService;
@@ -44,5 +45,19 @@ class StoreSettingController extends Controller
         return redirect()
             ->route('admin.settings.edit')
             ->with('status', 'Configurações da loja atualizadas com sucesso.');
+    }
+
+    public function updateAudience(UpdateAudienceSettingsRequest $request): RedirectResponse
+    {
+        $this->authorize('update', $this->settingService->current());
+
+        try {
+            $this->settingService->updateAudience($request->validated('mode'));
+        } catch (AdminDomainException $exception) {
+            return redirect()->back()->withInput()->withErrors(['mode' => $exception->getMessage()]);
+        }
+
+        return redirect(route('admin.settings.edit').'#audiencia')
+            ->with('status', 'Configuração de audiência atualizada.');
     }
 }

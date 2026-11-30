@@ -298,7 +298,7 @@
 
                                 <div class="space-y-2.5 pt-1">
                                     @if ($canCheckout)
-                                        <x-ui.button :href="route('checkout.index')" variant="primary" size="lg" :full-width="true">
+                                        <x-ui.button :href="route('checkout.index')" variant="primary" size="lg" :full-width="true" data-cookie-priority>
                                             Ir para o Checkout
                                         </x-ui.button>
                                     @else

@@ -74,7 +74,7 @@
         />
 
         <x-legal.acceptance />
-        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true">
+        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true" data-cookie-priority>
             Cadastrar
         </x-ui.button>
     </form>

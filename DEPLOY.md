@@ -107,6 +107,8 @@ O fluxo atual usa o origin público por HTTPS. Antes de o proprietário mudar a 
 
 Na atualização para a v0.6.0, o script aplica as migrations incrementais que acrescentam os dados empresariais à configuração da loja e os campos opcionais de registro dos documentos em usuários e pedidos. Preencha os dados autorizados em **Configurações da Loja → Dados empresariais**. Preencha o CNPJ quando tiver o número oficial e confira os cookies servidos por HTTPS antes de homologar as minutas. Siga o [guia de privacidade e SEO](docs/PRIVACIDADE-SEO.md).
 
+A v0.7.0 aplica as migrations de totais e configurações de audiência pelo fluxo normal do deploy. A medição começa desativada. Após a homologação para o modo pretendido, um administrador pode ativá-lo ou interrompê-lo em **Configurações da Loja → Audiência da loja**, sem editar o `.env` ou repetir o deploy. Mantenha o agendador ativo para a limpeza diária. Consulte o [guia de privacidade e SEO](docs/PRIVACIDADE-SEO.md).
+
 A v0.5.0 inclui a migration incremental da capa opcional de coleção. O fluxo de deploy aplica essa migration e continua usando o disco público existente para as fotos.
 
 Cada tentativa confirmada recebe um diretório privado com o dump comprimido, o arquivo do storage público, `env.backup`, `previous-tag`, `previous-sha`, `SHA256SUMS` e `deploy.log`. O dump usa uma transação consistente InnoDB. O arquivo do storage é comparado com a origem ainda em manutenção. O log inclui etapas e resultado, com a saída bruta das ferramentas suprimida para proteger credenciais e dados.

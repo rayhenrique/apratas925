@@ -23,19 +23,27 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LegalPageController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\StorefrontAudienceController;
+use App\Http\Middleware\CollectStorefrontAudience;
 use App\Services\LegalDocuments;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', HomeController::class)->name('home');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 
-Route::get('/produtos', [ProductController::class, 'index'])->name('products.index');
-Route::get('/produtos/{slug}', [ProductController::class, 'show'])->name('products.show');
-Route::get('/ajuda', HelpController::class)->name('help.index');
+Route::middleware(CollectStorefrontAudience::class)->group(function (): void {
+    Route::get('/', HomeController::class)->name('home');
+    Route::get('/produtos', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/produtos/{slug}', [ProductController::class, 'show'])->name('products.show');
+    Route::get('/ajuda', HelpController::class)->name('help.index');
 
-foreach (array_keys(LegalDocuments::PAGES) as $slug) {
-    Route::get('/'.$slug, LegalPageController::class)->defaults('document', $slug)->name('legal.'.$slug);
-}
+    foreach (array_keys(LegalDocuments::PAGES) as $slug) {
+        Route::get('/'.$slug, LegalPageController::class)->defaults('document', $slug)->name('legal.'.$slug);
+    }
+});
+
+Route::post('/estatisticas/whatsapp', StorefrontAudienceController::class)
+    ->middleware('throttle:audience-whatsapp')
+    ->name('audience.whatsapp');
 
 Route::get('/carrinho', [CartController::class, 'index'])->name('cart.index');
 Route::post('/carrinho/itens', [CartController::class, 'store'])
@@ -218,6 +226,7 @@ Route::middleware(['auth', 'admin', 'sensitive.headers'])
         // Configurações da loja (WhatsApp + frete grátis)
         Route::get('/configuracoes', [AdminStoreSettingController::class, 'edit'])->name('settings.edit');
         Route::put('/configuracoes', [AdminStoreSettingController::class, 'update'])->name('settings.update');
+        Route::put('/configuracoes/audiencia', [AdminStoreSettingController::class, 'updateAudience'])->name('settings.audience.update');
 
         // Suporte, Manual do Sistema e Controle de Versões
         Route::get('/ajuda', [AdminHelpController::class, 'index'])->name('help.index');

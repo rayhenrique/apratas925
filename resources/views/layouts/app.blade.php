@@ -6,6 +6,9 @@
     <meta name="theme-color" content="#F8F7F5">
     <x-ui.brand-icons />
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if (\App\Services\StorefrontAudience::enabled() && isset(\App\Services\StorefrontAudience::PAGES[request()->route()?->getName()]) && auth()->user()?->isAdmin() !== true)
+        <meta name="storefront-audience" content="{{ route('audience.whatsapp', absolute: false) }}">
+    @endif
     @hasSection('sensitive')
         <meta name="robots" content="noindex, nofollow">
         <meta name="referrer" content="no-referrer">

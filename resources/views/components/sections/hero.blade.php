@@ -12,9 +12,9 @@
             </p>
 
             <div data-anim="hero-support" class="flex flex-wrap items-center gap-x-5 gap-y-3 sm:gap-x-6">
-                <x-ui.button :href="route('products.index')" variant="primary" size="lg">Conhecer as joias</x-ui.button>
+                <x-ui.button :href="route('products.index')" variant="primary" size="lg" data-cookie-priority>Conhecer as joias</x-ui.button>
                 @if ($whatsappUrl)
-                    <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center text-sm font-medium text-ink underline decoration-silver underline-offset-4 hover:decoration-ink">
+                    <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" data-cookie-priority class="inline-flex min-h-[44px] items-center text-sm font-medium text-ink underline decoration-silver underline-offset-4 hover:decoration-ink">
                         Falar pelo WhatsApp
                     </a>
                 @endif

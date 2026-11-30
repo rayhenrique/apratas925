@@ -24,6 +24,26 @@ class StoreSettingService
         ]);
     }
 
+    public function updateAudience(string $mode): void
+    {
+        DB::transaction(function () use ($mode): void {
+            $setting = StoreSetting::query()->where('singleton_key', 1)->lockForUpdate()->first();
+            if ($setting === null) {
+                if ($mode === 'off') {
+                    return;
+                }
+
+                throw new AdminDomainException('Salve primeiro as configurações gerais da loja.');
+            }
+
+            $setting->audience_mode = $mode;
+            $setting->audience_approved_at = $mode === 'off' ? null : now();
+            $setting->save();
+
+            StorefrontLayoutComposer::invalidateSettingsCacheAfterCommit();
+        }, attempts: 3);
+    }
+
     /**
      * Atualiza de forma atômica o registro único (`singleton_key = 1`) de `store_settings`,
      * impedindo criação duplicada mesmo sob requisições administrativas concorrentes.

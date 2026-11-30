@@ -59,7 +59,7 @@
             </a>
         </div>
 
-        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true">
+        <x-ui.button type="submit" variant="primary" size="lg" :full-width="true" data-cookie-priority>
             Entrar
         </x-ui.button>
     </form>

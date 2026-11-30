@@ -12,6 +12,10 @@ Alpine.data('privacyNotice', () => {
 
     return {
         visible: true,
+        covered: true,
+        _frame: 0,
+        _observer: null,
+        _check: null,
 
         init() {
             try {
@@ -19,10 +23,50 @@ Alpine.data('privacyNotice', () => {
             } catch {
                 // Show the notice when browser storage is unavailable.
             }
+
+            if (!this.visible) return;
+
+            this.$nextTick(() => {
+                const targets = Array.from(document.querySelectorAll('[data-cookie-priority]'));
+                if (!targets.length) {
+                    this.covered = false;
+                    return;
+                }
+
+                this._check = () => {
+                    if (this._frame) return;
+                    this._frame = requestAnimationFrame(() => {
+                        this._frame = 0;
+                        const notice = this.$el.getBoundingClientRect();
+                        this.covered = targets.some(target => {
+                            const rect = target.getBoundingClientRect();
+                            const top = target.dataset.cookiePriority === 'bottom' ? window.innerHeight - rect.height : rect.top;
+                            return rect.width > 0 && rect.height > 0 && rect.left < notice.right &&
+                                rect.right > notice.left && top < notice.bottom && top + rect.height > notice.top;
+                        });
+                    });
+                };
+                window.addEventListener('scroll', this._check, { passive: true });
+                window.addEventListener('resize', this._check);
+                this._observer = new ResizeObserver(this._check);
+                this._observer.observe(this.$el);
+                targets.forEach(target => this._observer.observe(target));
+                this._check();
+            });
+        },
+
+        destroy() {
+            if (this._check) {
+                window.removeEventListener('scroll', this._check);
+                window.removeEventListener('resize', this._check);
+            }
+            this._observer?.disconnect();
+            cancelAnimationFrame(this._frame);
         },
 
         dismiss() {
             this.visible = false;
+            this.destroy();
             try {
                 window.localStorage.setItem(storageKey, 'dismissed');
             } catch {
@@ -33,6 +77,26 @@ Alpine.data('privacyNotice', () => {
         },
     };
 });
+
+const audienceEndpoint = document.querySelector('meta[name="storefront-audience"]')?.content;
+if (audienceEndpoint) {
+    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    const recordWhatsappClick = event => {
+        if (!event.isTrusted || (event.type === 'auxclick' && event.button !== 1)) return;
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!link || link.protocol !== 'https:' || link.hostname !== 'wa.me' || !token) return;
+
+        fetch(audienceEndpoint, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': token },
+            credentials: 'same-origin',
+            keepalive: true,
+            referrerPolicy: 'no-referrer',
+        }).catch(() => {});
+    };
+    document.addEventListener('click', recordWhatsappClick);
+    document.addEventListener('auxclick', recordWhatsappClick);
+}
 
 /**
  * Alpine.js controla exclusivamente estado efêmero de interface (drawers, modais, máscaras visuais e previews).

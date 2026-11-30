@@ -70,6 +70,8 @@
         </a>
     </div>
 
+    @include('admin.partials.audience', ['stats' => $audience])
+
     {{-- Pedidos por Status + Alertas de Estoque Baixo --}}
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <x-admin.section-card eyebrow="Resumo" title="Pedidos por Status">
