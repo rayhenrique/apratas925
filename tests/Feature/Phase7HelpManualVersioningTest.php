@@ -115,7 +115,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $response->assertSeeText('Central de Ajuda');
             $response->assertSeeText('Manual do Sistema');
             $response->assertSeeText('Histórico de Versões');
-            $response->assertSeeText('Versão v0.4.0');
+            $response->assertSeeText('Versão v0.5.0');
             $response->assertSeeText('Desenvolvido por KL Tecnologia');
             $response->assertSee('href="https://kltecnologia.com"', false);
         }
@@ -162,7 +162,7 @@ class Phase7HelpManualVersioningTest extends TestCase
 
         $versionsPage = $this->actingAs($admin)->get('/admin/versoes');
         $versionsPage->assertOk();
-        $versionsPage->assertSeeTextInOrder(['v0.4.0', 'v0.3.2', 'v0.3.1', 'v0.3.0', 'v0.2.0', 'v0.1.0-mvp-local']);
+        $versionsPage->assertSeeTextInOrder(['v0.5.0', 'v0.4.0', 'v0.3.2', 'v0.3.1', 'v0.3.0', 'v0.2.0', 'v0.1.0-mvp-local']);
 
         $rawReleasesJson = (string) file_get_contents(resource_path('releases.json'));
         $forbiddenJargon = [
@@ -342,15 +342,15 @@ class Phase7HelpManualVersioningTest extends TestCase
 
         $this->actingAs($adminA)
             ->postJson('/admin/versoes/reconhecer', [
-                'version' => 'v0.4.0',
+                'version' => 'v0.5.0',
                 'user_id' => $adminB->id,
             ])
             ->assertOk()
-            ->assertJson(['ok' => true, 'version' => 'v0.4.0']);
+            ->assertJson(['ok' => true, 'version' => 'v0.5.0']);
 
         $this->assertDatabaseHas('admin_release_acknowledgments', [
             'user_id' => $adminA->id,
-            'version' => 'v0.4.0',
+            'version' => 'v0.5.0',
         ]);
         $this->assertDatabaseMissing('admin_release_acknowledgments', [
             'user_id' => $adminB->id,
@@ -367,7 +367,7 @@ class Phase7HelpManualVersioningTest extends TestCase
         $dashboardAdminB = $this->actingAs($adminB)->get('/admin');
         $dashboardAdminB->assertOk();
         $dashboardAdminB->assertSee('id="admin-release-modal-title"', false);
-        $dashboardAdminB->assertSeeText('Identidade da loja e orientação para a equipe');
+        $dashboardAdminB->assertSeeText('Nova identidade visual e gerenciamento de fotografias');
     }
 
     public function test_acknowledgment_endpoint_is_idempotent_validates_version_csrf_and_fails_gracefully(): void
@@ -498,6 +498,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $this->assertStringNotContainsString('v0.3.1', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.3.2', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.4.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
+            $this->assertStringNotContainsString('v0.5.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.1.0-mvp-local', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('adminReleaseModal', $html);
             $this->assertStringNotContainsString('admin-release-modal-title', $html);
@@ -527,6 +528,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $this->assertStringNotContainsString('v0.3.1', $bundleContents);
             $this->assertStringNotContainsString('v0.3.2', $bundleContents);
             $this->assertStringNotContainsString('v0.4.0', $bundleContents);
+            $this->assertStringNotContainsString('v0.5.0', $bundleContents);
             $this->assertStringNotContainsString('v0.1.0-mvp-local', $bundleContents);
         }
     }

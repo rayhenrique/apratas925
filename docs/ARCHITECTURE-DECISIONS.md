@@ -111,7 +111,7 @@ Este documento registra as decisões técnicas aprovadas na Fase 1, suas justifi
 
 ## 2. Etapa Futura — Integração Mercado Pago na VPS (Pendente)
 
-Na v0.4.0, o checkout é exclusivamente via WhatsApp e `CHECKOUT_MERCADO_PAGO_ENABLED` permanece desativada. A integração futura depende de homologação com o proprietário e inclui:
+O checkout é exclusivamente via WhatsApp e `CHECKOUT_MERCADO_PAGO_ENABLED` permanece desativada. A integração futura depende de homologação com o proprietário e inclui:
 - Instalação do SDK oficial ou cliente HTTP dedicado do Mercado Pago (`MercadoPagoService`).
 - Implementação da geração de cobrança PIX e Cartão + persistência em `payment_transactions`.
 - Implementação de `MercadoPagoWebhookController` com validação de assinatura (`MERCADO_PAGO_WEBHOOK_SECRET`), idempotência via `(gateway, provider_payment_id)` e atualização transacional de status/estoque.

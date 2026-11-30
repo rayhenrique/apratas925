@@ -4,7 +4,7 @@
 - Utilize **PHP 8.4**, **Laravel 13** e **MySQL 8.0+**, conforme os requisitos do projeto.
 - Siga o padrão **PSR-12** e convenções do Laravel (`snake_case` em tabelas no plural e colunas, `PascalCase` em Models/Services/Policies/Requests, `camelCase` em métodos e variáveis).
 - Interface com **Blade + Tailwind CSS + Alpine.js + GSAP (ScrollTrigger)**, seguindo o design editorial minimalista mobile-first definido em `docs/LANDING-PAGE-SPEC.md` e `docs/IMPLEMENTATION-PROMPT.md`.
-- Consulte `docs/ARCHITECTURE-DECISIONS.md` para decisões arquiteturais vigentes e use `store_settings` como fonte de verdade em runtime. Na v0.4.0, o checkout é exclusivamente via WhatsApp. Preserve `CHECKOUT_MERCADO_PAGO_ENABLED=false` e a base da futura integração até homologação com o proprietário.
+- Consulte `docs/ARCHITECTURE-DECISIONS.md` para decisões arquiteturais vigentes e use `store_settings` como fonte de verdade em runtime. O checkout é exclusivamente via WhatsApp. Preserve `CHECKOUT_MERCADO_PAGO_ENABLED=false` e a base da futura integração até homologação com o proprietário.
 
 ## Regras Arquiteturais Obrigatórias
 - **Nunca coloque lógica de negócios pesada nem queries Eloquent dentro de rotas ou views Blade.**

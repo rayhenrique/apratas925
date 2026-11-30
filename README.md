@@ -2,7 +2,7 @@
 
 **Loja virtual de joias em Prata 925, com vitrine editorial e atendimento pelo WhatsApp.**
 
-[![Versão v0.4.0](https://img.shields.io/badge/vers%C3%A3o-v0.4.0-303036)](CHANGELOG.md)
+[![Versão v0.5.0](https://img.shields.io/badge/vers%C3%A3o-v0.5.0-303036)](CHANGELOG.md)
 ![PHP 8.4 · Laravel 13](https://img.shields.io/badge/PHP%208.4-Laravel%2013-52525b)
 ![MySQL · Blade](https://img.shields.io/badge/MySQL-Blade-52525b)
 [![Software proprietário](https://img.shields.io/badge/software-propriet%C3%A1rio-303036)](LICENSE)
@@ -20,11 +20,11 @@ A A. Pratas 925 reúne catálogo, sacola e gestão de pedidos em uma plataforma 
 
 ## Como funciona a compra
 
-A cliente coloca as joias na sacola e envia o pedido pela loja. O sistema valida os itens, registra o pedido e reserva o estoque. A cliente segue para o WhatsApp para combinar o pagamento e concluir o atendimento. A equipe confirma o pagamento e registra o envio pelo painel. Na v0.4.0, o checkout funciona exclusivamente pelo WhatsApp. A integração com Mercado Pago segue prevista para depois da homologação com o proprietário.
+A cliente coloca as joias na sacola e envia o pedido pela loja. O sistema valida os itens, registra o pedido e reserva o estoque. A cliente segue para o WhatsApp para combinar o pagamento e concluir o atendimento. A equipe confirma o pagamento e registra o envio pelo painel. O checkout funciona exclusivamente pelo WhatsApp. A integração com Mercado Pago segue prevista para depois da homologação com o proprietário.
 
 ## Capturas da aplicação
 
-Capturas da aplicação em execução em um ambiente demonstrativo isolado, sem dados pessoais, pedidos ou catálogo de produção.
+Capturas da v0.4.0 em um ambiente demonstrativo isolado, sem dados pessoais, pedidos ou catálogo de produção.
 
 | Vitrine da loja | Central de Ajuda administrativa |
 | --- | --- |
@@ -66,6 +66,7 @@ Prepare o esquema de testes com `php artisan migrate --env=testing` e rode `php 
 | --- | --- |
 | Loja, pedidos, catálogo WooCommerce e publicação em lote | Entregues |
 | v0.4.0 · Identidade institucional e operação por releases | Entregue |
+| v0.5.0 · Nova identidade visual e gerenciamento de fotografias | Entregue |
 | Mercado Pago | Previsto após homologação com o proprietário |
 | v1.0.0 · Homologação final e lançamento comercial | Em planejamento |
 

@@ -1,6 +1,18 @@
 {
-    "current_version": "v0.4.0",
+    "current_version": "v0.5.0",
     "releases": [
+        {
+            "version": "v0.5.0",
+            "release_date": "2026-11-29",
+            "title": "Nova identidade visual e gerenciamento de fotografias",
+            "summary": "A loja ganhou uma nova apresentação, e você pode organizar as fotos da joia no próprio cadastro do produto.",
+            "highlights": [
+                "A nova vitrine facilita a navegação pelas coleções e dá destaque às joias disponíveis.",
+                "Adicione várias fotos ao criar ou editar um produto. Confira as prévias, mude a ordem e escolha a foto principal antes de salvar.",
+                "Escolha uma foto de capa para cada coleção e confira as orientações atualizadas no Manual e na Central de Ajuda."
+            ],
+            "show_modal": true
+        },
         {
             "version": "v0.4.0",
             "release_date": "2026-11-29",

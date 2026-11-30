@@ -18,7 +18,7 @@ A loja roda no CloudPanel. O proprietário opera as atualizações por tags est�
 - Confirme HTTPS, PHP-FPM 8.4 e o document root em `public`. Mantenha Varnish desativado enquanto sessões, sacola e CSRF dependerem das respostas dinâmicas.
 - Confirme Git, Bash, `flock`, utilitários GNU, Composer PHP/PHAR, cliente `mysqldump` compatível, Node 20.19+ na linha 20 ou Node 22.12+ e npm. O PHP precisa das extensões do projeto, XMLReader, cURL com certificados confiáveis e GD com JPEG, PNG e WebP.
 - Deixe `APP_ENV=production`, `APP_DEBUG=false` e `APP_MAINTENANCE_DRIVER=file`. Preserve `APP_KEY`, as credenciais vigentes e `CHECKOUT_MERCADO_PAGO_ENABLED=false`. Use tabelas de cache próprias do site ou o cache em arquivo local.
-- Na v0.4.0, mantenha o checkout exclusivamente via WhatsApp. A ativação de Mercado Pago depende de homologação futura com o proprietário.
+- Mantenha o checkout exclusivamente via WhatsApp. A ativação de Mercado Pago depende de homologação futura com o proprietário.
 - Com `CACHE_STORE=database`, mantenha as conexões de cache e de locks na conexão MySQL dedicada. `DB_CACHE_LOCK_TABLE` pode ficar ausente ou ser `cache_locks`. Quando a chave está ausente, o cache de configuração do Laravel pode mostrar `lock_table=null` e ainda usar a tabela `cache_locks`. Um valor vazio explícito não aciona esse padrão.
 - Mantenha `.env` no modo 600. Confirme a gravação pelo usuário do site em `storage/framework` e `bootstrap/cache` e a leitura dos assets públicos pelo Nginx. Corrija a propriedade ou permissão somente do caminho com problema.
 - Antes de confirmar, pare importações, workers ou outros escritores externos da loja e espere requisições e tarefas em andamento terminarem. A manutenção impede novas requisições da aplicação. Mantenha o backup fora do document root.
@@ -104,6 +104,8 @@ O fluxo atual usa o origin público por HTTPS. Antes de o proprietário mudar a 
 4. Instale a release de transição pelo fluxo HTTPS vigente. Antes de mudar a visibilidade, teste a descoberta, a extração privada e o dry-run usando a chave somente leitura em ambiente isolado. Só então altere `origin` no servidor para a URL SSH aprovada e confirme o procedimento com o proprietário. Conserve um meio privado e autenticado de obter o script para futuras recuperações.
 
 ## Backup, falhas e recuperação operacional
+
+A v0.5.0 inclui a migration incremental da capa opcional de coleção. O fluxo de deploy aplica essa migration e continua usando o disco público existente para as fotos.
 
 Cada tentativa confirmada recebe um diretório privado com o dump comprimido, o arquivo do storage público, `env.backup`, `previous-tag`, `previous-sha`, `SHA256SUMS` e `deploy.log`. O dump usa uma transação consistente InnoDB. O arquivo do storage é comparado com a origem ainda em manutenção. O log inclui etapas e resultado, com a saída bruta das ferramentas suprimida para proteger credenciais e dados.
 
