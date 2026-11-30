@@ -73,6 +73,7 @@
             autocomplete="new-password"
         />
 
+        <x-legal.acceptance />
         <x-ui.button type="submit" variant="primary" size="lg" :full-width="true">
             Cadastrar
         </x-ui.button>

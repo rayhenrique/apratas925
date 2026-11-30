@@ -34,10 +34,12 @@ class OrderController extends Controller
 
         $whatsappUrl = null;
         $whatsappError = null;
+        $whatsappMessage = null;
 
         if ($order->status === OrderStatus::AwaitingWhatsApp) {
             try {
-                $whatsappUrl = $whatsAppCheckoutService->buildCheckoutUrl($order);
+                $whatsappMessage = $whatsAppCheckoutService->buildMessage($order);
+                $whatsappUrl = $whatsAppCheckoutService->buildCheckoutUrl($order, $whatsappMessage);
             } catch (WhatsAppCheckoutException $exception) {
                 $whatsappError = $exception->getMessage();
             }
@@ -47,6 +49,7 @@ class OrderController extends Controller
             'order' => $order,
             'whatsappUrl' => $whatsappUrl,
             'whatsappError' => $whatsappError,
+            'whatsappMessage' => $whatsappMessage,
         ]);
     }
 }

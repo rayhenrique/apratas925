@@ -105,6 +105,8 @@ O fluxo atual usa o origin público por HTTPS. Antes de o proprietário mudar a 
 
 ## Backup, falhas e recuperação operacional
 
+Preencha os dados empresariais autorizados no painel, em **Configurações da Loja → Dados empresariais**. As migrations incrementais adicionam os dados à configuração da loja e campos opcionais de registro dos documentos em usuários e pedidos. Confira os cookies servidos por HTTPS antes da aprovação das minutas. Siga o [guia de privacidade e SEO](docs/PRIVACIDADE-SEO.md).
+
 A v0.5.0 inclui a migration incremental da capa opcional de coleção. O fluxo de deploy aplica essa migration e continua usando o disco público existente para as fotos.
 
 Cada tentativa confirmada recebe um diretório privado com o dump comprimido, o arquivo do storage público, `env.backup`, `previous-tag`, `previous-sha`, `SHA256SUMS` e `deploy.log`. O dump usa uma transação consistente InnoDB. O arquivo do storage é comparado com a origem ainda em manutenção. O log inclui etapas e resultado, com a saída bruta das ferramentas suprimida para proteger credenciais e dados.

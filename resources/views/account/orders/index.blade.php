@@ -26,6 +26,8 @@
                     <x-ui.button :href="route('products.index')" variant="secondary" size="sm">
                         Explorar catálogo
                     </x-ui.button>
+                    @if (auth()->user()->isCustomer())
+                    @endif
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <x-ui.button type="submit" variant="subtle" size="sm">

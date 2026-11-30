@@ -149,12 +149,13 @@ class Phase7HelpManualVersioningTest extends TestCase
             'Confirmação Manual de Pagamento',
             'Cancelamento, Expiração e Restauração de Estoque',
             'Código de Rastreio, Envio e Entrega',
-            'Configurações do WhatsApp e Frete Grátis',
+            'Configurações da Loja',
         ];
 
         foreach ($expectedChapters as $chapterTitle) {
             $manual->assertSeeText($chapterTitle);
         }
+        $manual->assertSeeText('Deixe o CNPJ em branco até obter o número oficial.');
 
         foreach (['APP_KEY', 'DB_PASSWORD', 'HMAC-SHA256', 'Eloquent'] as $forbiddenInternal) {
             $manual->assertDontSee($forbiddenInternal, false);

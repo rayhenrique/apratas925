@@ -232,7 +232,7 @@
                         </p>
                     </div>
 
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                         @if ($whatsappHelpUrl)
                             <x-ui.button
                                 :href="$whatsappHelpUrl"
@@ -247,6 +247,8 @@
                         <x-ui.button :href="route('products.index')" variant="ghost" size="lg" class="border border-surface/25 text-surface hover:bg-surface/10 hover:text-surface">
                             Explorar catálogo
                         </x-ui.button>
+                        <a class="inline-flex min-h-[44px] items-center text-sm text-surface underline underline-offset-4" href="{{ route('legal.trocas-e-devolucoes') }}">Trocas e devoluções</a>
+                        <a class="inline-flex min-h-[44px] items-center text-sm text-surface underline underline-offset-4" href="{{ route('legal.contato') }}#privacidade">Contato e privacidade</a>
                     </div>
                 </div>
             </section>

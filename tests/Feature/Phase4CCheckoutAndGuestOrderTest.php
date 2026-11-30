@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Services\LegalDocuments;
 use App\Services\OrderService;
 use App\Services\WhatsAppCheckoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -154,6 +155,34 @@ class Phase4CCheckoutAndGuestOrderTest extends TestCase
         $this->assertStringNotContainsString('Avenida Paulista', $decodedText);
         $this->assertStringNotContainsString('01310-100', $decodedText);
         $this->assertStringNotContainsString($plainToken, $decodedText);
+    }
+
+    public function test_approved_documents_keep_guest_checkout_and_record_separate_versions(): void
+    {
+        $this->seedStoreWhatsapp();
+        config(['legal.approved' => true]);
+        StoreSetting::query()->sole()->update(['business_details' => [
+            'trade_name' => 'Loja de teste', 'owner' => 'Fornecedor de teste', 'email' => 'loja@example.test',
+            'street' => 'Rua de teste', 'number' => 'S/N', 'district' => 'Bairro de teste',
+            'city' => 'Município de teste', 'state' => 'SP', 'postal_code' => '01000-000', 'country' => 'Brasil',
+        ]]);
+        $variant = ProductVariant::factory()->create(['stock_quantity' => 5, 'is_active' => true]);
+        $this->post(route('cart.items.store'), ['product_variant_id' => $variant->id, 'quantity' => 1])->assertRedirect();
+        $checkout = $this->get(route('checkout.index'))->assertOk();
+        $fields = $this->validCheckoutForm($checkout->viewData('checkoutKey'), $checkout->viewData('priceSnapshotHash'), [
+            'terms_version' => LegalDocuments::VERSION, 'privacy_version' => LegalDocuments::VERSION,
+            'accept_terms' => '1',
+        ]);
+        $this->post(route('checkout.store'), $fields)->assertSessionHasErrors('acknowledge_privacy');
+        $this->post(route('checkout.store'), $fields + ['acknowledge_privacy' => '1'])->assertSessionHasNoErrors()->assertRedirect();
+        $order = Order::query()->sole();
+        $this->assertNull($order->user_id);
+        $this->assertSame(LegalDocuments::VERSION, $order->terms_version);
+        $this->assertSame(LegalDocuments::VERSION, $order->privacy_version);
+        $this->assertNotNull($order->terms_accepted_at);
+        $this->assertNotNull($order->privacy_acknowledged_at);
+        $message = app(WhatsAppCheckoutService::class)->buildMessage($order);
+        $this->assertStringNotContainsString($order->customer_name, $message);
     }
 
     public function test_authenticated_checkout_uses_order_policy_and_has_no_guest_token(): void

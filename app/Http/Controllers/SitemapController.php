@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\LegalDocuments;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 
@@ -44,6 +45,17 @@ class SitemapController extends Controller
                 'lastmod' => null,
             ],
         ];
+
+        if (LegalDocuments::published()) {
+            foreach (array_keys(LegalDocuments::PAGES) as $document) {
+                $urls[] = [
+                    'loc' => route('legal.'.$document),
+                    'changefreq' => 'monthly',
+                    'priority' => '0.5',
+                    'lastmod' => LegalDocuments::UPDATED,
+                ];
+            }
+        }
 
         foreach ($categories as $category) {
             $urls[] = [

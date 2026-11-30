@@ -1,6 +1,7 @@
 @props([
     'order',
     'whatsappUrl' => null,
+    'whatsappMessage' => null,
     'whatsappError' => null,
     'isGuest' => false,
     'storeSettings' => null,
@@ -17,7 +18,7 @@
         \App\Enums\OrderStatus::Delivered,
     ], true);
 
-    $reservationHours = max(1, (int) config('store.orders.reservation_hours', 24));
+    $hasLiveReservation = $order->hasActiveStockReservation() && $order->reserved_until?->isFuture();
     $guestTtlDays = max(1, (int) config('store.orders.guest_token_ttl_days', 30));
     $shippingLabel = trim((string) ($storeSettings?->free_shipping_label ?: config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil')));
 @endphp
@@ -53,7 +54,12 @@
                     Pagamento pendente de confirmação
                 </p>
                 <p class="text-sm leading-relaxed text-ink">
-                    Seu pedido foi registrado e suas peças estão reservadas{{ $order->reserved_until ? " até {$order->reserved_until->format('d/m/Y \\à\\s H:i')}" : " por {$reservationHours}h" }}. O pagamento ainda não foi confirmado — conclua o atendimento pelo WhatsApp para combinar o pagamento e o envio.
+                    Seu pedido foi registrado. O pagamento ainda aguarda confirmação.
+                    @if ($hasLiveReservation)
+                        Suas joias estão reservadas até {{ $order->reserved_until->format('d/m/Y \à\s H:i') }}.
+                    @else
+                        A reserva não está ativa. Confirme a disponibilidade com a loja antes de pagar.
+                    @endif
                 </p>
             </div>
 
@@ -67,7 +73,7 @@
                         rel="noopener noreferrer"
                         class="w-full sm:w-auto"
                     >
-                        <span>Abrir / Reabrir Pedido no WhatsApp</span>
+                        <span>Continuar pelo WhatsApp</span>
                         <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
                         </svg>
@@ -78,10 +84,23 @@
                     {{ $whatsappError }}
                 </x-ui.alert>
             @endif
+            <details class="text-sm text-ink">
+                <summary class="flex min-h-[44px] cursor-pointer items-center underline underline-offset-4">Se o WhatsApp não abrir</summary>
+                <p>Use o <a class="underline" href="{{ route('legal.contato') }}">contato da loja</a> e informe o número {{ $order->order_number }}.</p>
+                @if ($whatsappMessage)
+                    <label for="manual-order-message" class="mt-3 block font-medium">Resumo para copiar</label>
+                    <textarea id="manual-order-message" readonly rows="7" class="mt-1 w-full rounded-[4px] border border-divider bg-surface p-2 text-base text-ink">{{ $whatsappMessage }}</textarea>
+                @endif
+            </details>
         </div>
     @elseif ($isPendingPayment)
         <x-ui.alert variant="warning" title="Aguardando confirmação de pagamento">
-            Este pedido ainda aguarda confirmação de pagamento{{ $order->reserved_until ? " (reserva válida até {$order->reserved_until->format('d/m/Y \\à\\s H:i')})" : '' }}.
+            Este pedido ainda aguarda confirmação de pagamento.
+            @if ($hasLiveReservation)
+                Reserva válida até {{ $order->reserved_until->format('d/m/Y \à\s H:i') }}.
+            @else
+                A reserva não está ativa.
+            @endif
         </x-ui.alert>
     @elseif ($isCancelled)
         <x-ui.alert variant="danger" title="Pedido cancelado">

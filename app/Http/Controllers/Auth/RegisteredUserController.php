@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
+use App\Services\LegalDocuments;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,7 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
         $user->role = UserRole::Customer;
+        $user->forceFill(LegalDocuments::acceptanceRecord($validated));
         $user->save();
 
         event(new Registered($user));

@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\StoreSetting;
 use App\Services\CartService;
+use App\Services\LegalDocuments;
 use App\View\Composers\StorefrontLayoutComposer;
 use Database\Seeders\StoreSettingSeeder;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,6 +58,7 @@ class HomeController extends Controller
         });
 
         $storeSettings = $layoutComposer->resolveStoreSettings();
+        $whatsappUrl = $this->buildConciergeWhatsappUrl($storeSettings);
 
         $heroProduct = $featuredProducts->first(fn (Product $product): bool => $product->isAvailableForSale() && $product->primaryImage?->storefrontUrl() !== null);
         if ($heroProduct === null) {
@@ -73,11 +75,14 @@ class HomeController extends Controller
 
         return view('home', [
             'categories' => $categories,
-            'featuredProducts' => $featuredProducts->reject(fn (Product $product): bool => $product->is($heroProduct))->take(8)->values(),
+            'featuredProducts' => $featuredProducts
+                ->filter(fn (Product $product): bool => $product->in_stock && ! $product->is($heroProduct))
+                ->take(8)->values(),
             'heroProduct' => $heroProduct,
             'storeSettings' => $storeSettings,
             'cartSummary' => $cartService->summary(),
-            'whatsappConciergeUrl' => $this->buildConciergeWhatsappUrl($storeSettings),
+            'whatsappConciergeUrl' => $whatsappUrl,
+            'organizationData' => LegalDocuments::organizationData($storeSettings, $whatsappUrl),
             'mercadoPagoEnabled' => (bool) config('store.checkout.mercado_pago_enabled', false),
         ]);
     }

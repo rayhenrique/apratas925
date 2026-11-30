@@ -7,6 +7,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [Não publicado]
+
+- Adiciona dados empresariais editáveis no painel, exibição pública dos campos preenchidos e sinalização administrativa de CNPJ pendente.
+- Adiciona minutas legais, aviso dispensável de cookies essenciais e controle de aprovação e indexação, com registro separado de aceite dos termos e ciência da política de privacidade.
+- Melhora confirmação e alternativa manual do checkout por WhatsApp, menu de coleções e faixa de confiança. Mantém nomes e slugs existentes.
+
 ## [v0.5.1] - 2026-11-29
 
 - Adiciona quatro ícones SVG de traço fino à faixa de benefícios da Home, com alinhamento responsivo e ocultação para leitores de tela.

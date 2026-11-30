@@ -7,6 +7,33 @@ import {
     handleMaskBackspaceKeydown,
 } from './masks';
 
+Alpine.data('privacyNotice', () => {
+    const storageKey = 'apratas925.cookie-notice.v1';
+
+    return {
+        visible: true,
+
+        init() {
+            try {
+                this.visible = window.localStorage.getItem(storageKey) !== 'dismissed';
+            } catch {
+                // Show the notice when browser storage is unavailable.
+            }
+        },
+
+        dismiss() {
+            this.visible = false;
+            try {
+                window.localStorage.setItem(storageKey, 'dismissed');
+            } catch {
+                // Dismissal still works for this page.
+            }
+
+            this.$nextTick(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
+        },
+    };
+});
+
 /**
  * Alpine.js controla exclusivamente estado efêmero de interface (drawers, modais, máscaras visuais e previews).
  * Regras de negócio, estoque, preços e totais são sempre calculados e validados no back-end Laravel.

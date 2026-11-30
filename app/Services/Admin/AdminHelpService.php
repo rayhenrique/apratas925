@@ -247,14 +247,16 @@ class AdminHelpService
             [
                 'id' => 'configuracoes',
                 'number' => '11',
-                'title' => 'Configurações do WhatsApp e Frete Grátis',
-                'summary' => 'Como atualizar o número de atendimento da loja e a mensagem institucional de frete grátis.',
+                'title' => 'Configurações da Loja',
+                'summary' => 'Como atualizar os dados empresariais, o atendimento e a mensagem de frete grátis.',
                 'shortcut_label' => 'Abrir Configurações',
                 'shortcut_route' => 'admin.settings.edit',
                 'steps' => [
                     'Acesse "Configurações" no menu lateral para editar o número oficial de WhatsApp da loja e o texto exibido na faixa superior e nos selos de frete grátis.',
                     'Informe sempre o número completo com código do Brasil (55) + DDD + número (ex.: 5511987654321).',
                     'Ao salvar, todos os botões de atendimento da Home, Catálogo, páginas de joias, Checkout e resumos de pedidos passam imediatamente a direcionar para o novo número.',
+                    'Em Dados empresariais, preencha somente as informações autorizadas para divulgação. Elas aparecem no rodapé, no Contato e nas páginas legais. O e-mail da loja também recebe pedidos de privacidade.',
+                    'Deixe o CNPJ em branco até obter o número oficial. A pendência aparece apenas no painel. Revise as minutas com o responsável antes de aprová-las.',
                 ],
                 'attention' => 'Antes de divulgar a loja ao público, faça sempre um teste clicando no botão de WhatsApp da página inicial para confirmar se abre a conversa correta.',
             ],
@@ -404,9 +406,17 @@ class AdminHelpService
             ],
             [
                 'slug' => 'configuracoes-e-suporte',
-                'title' => 'WhatsApp, Frete e Atualizações do Painel',
-                'description' => 'Número de atendimento da loja e consulta às melhorias publicadas.',
+                'title' => 'Dados empresariais, atendimento e atualizações',
+                'description' => 'Cadastro da loja, número de atendimento e consulta às melhorias publicadas.',
                 'items' => [
+                    [
+                        'question' => 'Onde atualizo os dados empresariais da loja?',
+                        'answer' => 'Abra Configurações da Loja e preencha Dados empresariais com as informações autorizadas para divulgação. Deixe o CNPJ em branco até obter o número oficial.',
+                        'module_label' => 'Configurações da Loja',
+                        'module_route' => 'admin.settings.edit',
+                        'manual_chapter_id' => 'configuracoes',
+                        'manual_chapter_label' => 'Capítulo 11 — Configurações',
+                    ],
                     [
                         'question' => 'Em qual formato devo cadastrar o número de WhatsApp da loja?',
                         'answer' => 'Digite sempre o código do país 55 seguido do DDD com 2 dígitos e do número (exemplo: 5511987654321). A atualização vale imediatamente em todas as páginas da loja.',
@@ -430,6 +440,14 @@ class AdminHelpService
                         'module_route' => 'admin.releases.index',
                         'manual_chapter_id' => 'atualizacoes-da-loja',
                         'manual_chapter_label' => 'Capítulo 12 — Atualizações da Loja',
+                    ],
+                    [
+                        'question' => 'Como atender pedidos de acesso ou exclusão de dados?',
+                        'answer' => 'Use o canal de privacidade, confirme a titularidade de forma proporcional e verifique as obrigações de guarda antes de excluir qualquer registro. Não solicite senha nem CPF por chat.',
+                        'module_label' => 'Contato da loja',
+                        'module_route' => 'legal.contato',
+                        'manual_chapter_id' => 'configuracoes',
+                        'manual_chapter_label' => 'Capítulo 11 — Configurações',
                     ],
                 ],
             ],

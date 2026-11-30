@@ -19,6 +19,9 @@
         <meta property="og:site_name" content="A. Pratas 925">
         <meta property="og:type" content="@yield('og_type', 'website')">
         <meta property="og:locale" content="pt_BR">
+        @if (request()->routeIs('home') && preg_match('/^[A-Za-z0-9_-]+$/D', (string) config('legal.search_console_verification')))
+            <meta name="google-site-verification" content="{{ config('legal.search_console_verification') }}">
+        @endif
         @hasSection('og_image')
             <meta property="og:image" content="@yield('og_image')">
         @elseif (request()->routeIs('home'))
@@ -50,7 +53,9 @@
         :whatsapp-url="$whatsappConciergeUrl ?? null"
     />
 
-    <main id="main-content" class="flex-1">
+    <x-legal.cookie-notice />
+
+    <main id="main-content" class="flex-1" tabindex="-1">
         @if (session('status'))
             <div class="editorial-container pt-6">
                 <x-ui.alert variant="success">

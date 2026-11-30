@@ -112,6 +112,21 @@
                     <span class="min-w-0 truncate">{{ $category->name }}</span>
                 </a>
             @endforeach
+            @if ($categories->count() > $desktopCategories->count())
+                <details class="relative text-sm text-ink">
+                    <summary class="flex min-h-[44px] cursor-pointer items-center gap-1 font-medium underline-offset-4 hover:underline focus-visible:outline-2">
+                        Mais coleções <span aria-hidden="true">▾</span>
+                    </summary>
+                    <ul class="absolute right-0 z-40 max-h-72 w-60 overflow-y-auto border border-divider bg-surface p-2">
+                        @foreach ($categories->slice($desktopCategories->count()) as $category)
+                            <li>
+                                <a href="{{ route('products.index', ['categoria' => $category->slug]) }}" @if (request()->routeIs('products.index') && $currentCategorySlug === $category->slug) aria-current="page" @endif
+                                    class="flex min-h-[44px] items-center px-2 hover:bg-linen aria-[current=page]:underline wrap-anywhere">{{ $category->name }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </details>
+            @endif
         </div>
     </nav>
 

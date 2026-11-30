@@ -82,6 +82,8 @@ class Order extends Model
             'whatsapp_sent_at' => 'datetime',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
+            'privacy_acknowledged_at' => 'datetime',
         ];
     }
 

@@ -43,7 +43,9 @@
         </div>
     </header>
 
-    <main id="main-content" class="flex flex-1 flex-col justify-center px-4 py-10 sm:py-14">
+    <x-legal.cookie-notice />
+
+    <main id="main-content" class="flex flex-1 flex-col justify-center px-4 py-10 sm:py-14" tabindex="-1">
         <div class="mx-auto w-full max-w-md space-y-5">
             @if (session('status'))
                 <x-ui.alert variant="success">

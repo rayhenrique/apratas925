@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Checkout;
 
 use App\Http\Requests\Concerns\NormalizesScalarInput;
+use App\Services\LegalDocuments;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -128,6 +129,7 @@ class CheckoutRequest extends FormRequest
             'shipping_city' => ['required', 'string', 'min:2', 'max:100'],
             'shipping_state' => ['required', 'string', 'size:2', Rule::in(self::BRAZILIAN_STATES)],
             'notes' => ['nullable', 'string', 'max:500'],
+            ...LegalDocuments::acceptanceRules(),
         ];
     }
 }

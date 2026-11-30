@@ -50,6 +50,7 @@ Laravel 13 e PHP 8.4 renderizam a interface no servidor com Blade. O MySQL armaz
 - [Decisões de arquitetura](docs/ARCHITECTURE-DECISIONS.md)
 - [Esquema do banco](docs/DATABASE-SCHEMA.md)
 - [Sistema de design](docs/DESIGN-SYSTEM.md)
+- [Privacidade, documentos e SEO](docs/PRIVACIDADE-SEO.md)
 - [Identidade visual](docs/IDENTIDADE-VISUAL.md)
 - [Roadmap completo](docs/TASKS.md) e [histórico técnico](CHANGELOG.md)
 - [Regras de colaboração e validação](AGENTS.md)

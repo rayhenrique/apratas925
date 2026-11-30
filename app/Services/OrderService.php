@@ -107,6 +107,7 @@ class OrderService
         array $payload,
         ?User $buyer = null,
         ?string $buyerSessionId = null,
+        array $legalRecord = [],
     ): Order {
         $this->assertRequestedChannelAllowed($payload['checkout_channel'] ?? CheckoutChannel::WhatsApp);
 
@@ -177,6 +178,7 @@ class OrderService
                     $scopeKey,
                     $payloadHash,
                     $plainGuestToken,
+                    $legalRecord,
                 ): Order {
                     $variantIds = array_keys($consolidatedItems);
 
@@ -368,6 +370,7 @@ class OrderService
                         'cancelled_at' => null,
                         'cancellation_reason' => null,
                         'notes' => $normalizedData['notes'],
+                        ...array_intersect_key($legalRecord, array_flip(['terms_version', 'terms_accepted_at', 'privacy_version', 'privacy_acknowledged_at'])),
                     ], $now);
 
                     $rowsToInsert = array_map(

@@ -21,6 +21,7 @@
             <x-order.detail-card
                 :order="$order"
                 :whatsapp-url="$whatsappUrl"
+                :whatsapp-message="$whatsappMessage"
                 :whatsapp-error="$whatsappError"
                 :is-guest="false"
                 :store-settings="$storeSettings ?? null"

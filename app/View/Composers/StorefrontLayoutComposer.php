@@ -178,7 +178,7 @@ class StorefrontLayoutComposer
                 $row = StoreSetting::query()
                     ->useWritePdo()
                     ->orderBy('id')
-                    ->first(['id', 'whatsapp_number', 'free_shipping_label']);
+                    ->first(['id', 'whatsapp_number', 'free_shipping_label', 'business_details']);
 
                 $payload = $row === null
                     ? '__empty__'
@@ -186,6 +186,7 @@ class StorefrontLayoutComposer
                         'id' => (int) $row->id,
                         'whatsapp_number' => (string) $row->whatsapp_number,
                         'free_shipping_label' => (string) $row->free_shipping_label,
+                        'business_details' => $row->business_details,
                     ];
 
                 Cache::put(self::SETTINGS_CACHE_KEY, $payload, self::CACHE_TTL_SECONDS);
@@ -199,6 +200,7 @@ class StorefrontLayoutComposer
                 'id' => (int) $cached['id'],
                 'whatsapp_number' => (string) ($cached['whatsapp_number'] ?? ''),
                 'free_shipping_label' => (string) ($cached['free_shipping_label'] ?? ''),
+                'business_details' => $cached['business_details'] ?? null,
             ]);
             $model->exists = true;
 

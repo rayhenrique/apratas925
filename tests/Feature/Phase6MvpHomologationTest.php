@@ -319,7 +319,7 @@ class Phase6MvpHomologationTest extends TestCase
         $this->assertSame(1, $matched);
         $decodedWaMessage = rawurldecode(html_entity_decode($waMatch[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $this->assertStringContainsString($guestOrder->order_number, $decodedWaMessage);
-        $this->assertStringContainsString('Mariana (São Paulo/SP)', $decodedWaMessage);
+        $this->assertStringNotContainsString('Mariana (São Paulo/SP)', $decodedWaMessage);
         $this->assertStringContainsString('R$ 179,90', $decodedWaMessage);
         $this->assertStringContainsString('Total: R$ 359,80', $decodedWaMessage);
         $this->assertStringNotContainsString('Rua Segredo Privado', $decodedWaMessage);

@@ -37,7 +37,7 @@ O MVP entrega um e-commerce próprio em **Laravel + MySQL** com:
 
 ### RF-03: Checkout (WhatsApp no MVP Local; Mercado Pago na VPS)
 - Coleta e validação de dados do cliente (nome, e-mail, telefone brasileiro com DDD) e endereço de entrega nacional (CEP, logradouro, número, complemento, bairro, cidade, UF), permitindo compra como visitante ou cliente autenticado mediante confirmação explícita do resumo de preços exibido.
-- **Finalizar pelo WhatsApp (ativo no MVP local):** cria o pedido com código único (`AP-YYYYMMDD-XXXXXX`), mantém o endereço completo e contatos salvos exclusivamente no banco para gestão administrativa e gera o link `https://wa.me/...` (usando `store_settings` e snapshots persistidos) **minimizando dados pessoais na URL** (incluindo código do pedido, primeiro nome + `Cidade/UF`, itens, numerações, quantidades, valores, frete grátis e total). Abrir o link não altera automaticamente o status nem confirma pagamento.
+- **Finalizar pelo WhatsApp:** cria o pedido com código único (`AP-YYYYMMDD-XXXXXX`) e usa `store_settings` e snapshots persistidos para gerar o link `https://wa.me/...`. A mensagem contém código do pedido, itens, numerações, quantidades, valores, frete e total. Abrir o link não altera automaticamente o status nem confirma pagamento.
 - **Mercado Pago (PIX / Cartão — etapa VPS, `CHECKOUT_MERCADO_PAGO_ENABLED=false` localmente):** cria o pedido e a cobrança/pagamento no Mercado Pago, registra em `payment_transactions` e atualiza o status do pedido via webhook/retorno.
 
 ### RF-04: Consulta de Pedidos do Cliente

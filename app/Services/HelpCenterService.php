@@ -166,7 +166,7 @@ class HelpCenterService
                     ],
                     [
                         'question' => 'Quais informações vão na mensagem automática do WhatsApp?',
-                        'answer' => 'Para proteger sua privacidade, a mensagem pré-preenchida do WhatsApp contém apenas o código do pedido, seu primeiro nome com Cidade/UF, as joias com suas numerações, quantidades e valores. Seu endereço completo, CEP, telefone e e-mail ficam salvos com segurança apenas no registro interno do pedido.',
+                        'answer' => 'A mensagem inicial do WhatsApp contém o código do pedido, as joias com suas numerações, quantidades e valores. Endereço e outros dados do cadastro ficam fora do link.',
                     ],
                     [
                         'question' => 'O que acontece se a reserva do pedido vencer sem confirmação?',
@@ -205,6 +205,21 @@ class HelpCenterService
                     [
                         'question' => 'Como conferir se informei o endereço correto?',
                         'answer' => 'Antes de marcar a confirmação do resumo no checkout, revise atentamente CEP, UF, cidade, bairro, logradouro, número e complemento. Caso perceba qualquer divergência logo após gerar o pedido, informe imediatamente à equipe pelo WhatsApp citando o código do seu pedido.',
+                    ],
+                ],
+            ],
+            [
+                'slug' => 'trocas-privacidade',
+                'title' => 'Trocas, Privacidade e Atendimento',
+                'description' => 'Onde pedir ajuda e exercer seus direitos.',
+                'items' => [
+                    [
+                        'question' => 'Como solicito uma troca ou devolução?',
+                        'answer' => 'No rodapé, abra Trocas e Devoluções para consultar os direitos aplicáveis. Depois, fale com a loja pelo canal de atendimento e informe o número do pedido.',
+                    ],
+                    [
+                        'question' => 'Como peço acesso, correção ou exclusão dos meus dados?',
+                        'answer' => 'No rodapé, abra Contato e procure Solicitações de privacidade. A confirmação de titularidade e eventuais obrigações legais de guarda são analisadas pela loja.',
                     ],
                 ],
             ],

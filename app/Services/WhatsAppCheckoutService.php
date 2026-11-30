@@ -14,17 +14,16 @@ class WhatsAppCheckoutService
      * Gera o link `https://wa.me/` codificado com RFC 3986 (`rawurlencode`),
      * utilizando exclusivamente snapshots persistidos do pedido e o número validado em `StoreSetting`.
      */
-    public function buildCheckoutUrl(Order $order): string
+    public function buildCheckoutUrl(Order $order, ?string $message = null): string
     {
         $destinationDigits = $this->resolveValidatedDestinationNumber();
-        $message = $this->buildMessage($order);
+        $message ??= $this->buildMessage($order);
 
         return 'https://wa.me/'.$destinationDigits.'?text='.rawurlencode($message);
     }
 
     /**
-     * Monta o texto do pedido minimizando dados pessoais na URL
-     * (apenas primeiro nome + Cidade/UF; endereço completo, telefone, e-mail e notas permanecem apenas no banco).
+     * Envia o resumo comercial, sem identificação do comprador, endereço ou token de acompanhamento.
      */
     public function buildMessage(Order $order): string
     {
@@ -36,15 +35,10 @@ class WhatsAppCheckoutService
             throw new WhatsAppCheckoutException('O pedido não possui itens persistidos para gerar a mensagem.');
         }
 
-        $firstName = $this->extractFirstName($order->customer_name);
-        $city = $this->sanitizeInlineText($order->shipping_city);
-        $state = $this->sanitizeInlineText($order->shipping_state);
-
         $lines = [
             'Olá! Gostaria de finalizar meu pedido na A. Pratas 925.',
             '',
             'Pedido: '.$this->sanitizeInlineText($order->order_number),
-            "Cliente: {$firstName} ({$city}/{$state})",
             '',
             'Itens do pedido:',
         ];
@@ -100,15 +94,6 @@ class WhatsAppCheckoutService
         $formattedInt = number_format((int) $intPart, 0, ',', '.');
 
         return "R$ {$formattedInt},{$decPart}";
-    }
-
-    private function extractFirstName(string $fullName): string
-    {
-        $cleaned = $this->sanitizeInlineText($fullName);
-        $parts = preg_split('/\s+/', $cleaned) ?: [];
-        $first = $parts[0] ?? 'Cliente';
-
-        return mb_substr($first !== '' ? $first : 'Cliente', 0, 40);
     }
 
     private function sanitizeInlineText(string $text): string

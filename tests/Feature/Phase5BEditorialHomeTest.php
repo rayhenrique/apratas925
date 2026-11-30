@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class Phase5BEditorialHomeTest extends TestCase
@@ -143,16 +144,17 @@ class Phase5BEditorialHomeTest extends TestCase
         $response->assertSee('Anéis');
         $response->assertSee('Correntes');
         $response->assertSee('Anel Solitário Minimal');
-        $response->assertSee('Corrente Veneziana 45cm');
+        $response->assertDontSee('Corrente Veneziana 45cm');
         $response->assertViewHas('heroProduct', fn (Product $product): bool => $product->is($heroFeatured));
-        $response->assertViewHas('featuredProducts', fn ($products): bool => $products->modelKeys() === [$soldOutFeatured->id]);
-        $response->assertSee('Esgotado');
+        $response->assertViewHas('featuredProducts', fn ($products): bool => $products->isEmpty());
         $response->assertSee('/storage/products/anel-solitario-minimal.jpg', false);
         $response->assertSee('A.925');
 
         // 3. Brand Pillars, Concierge WhatsApp & Footer
         $response->assertSee('id="pillars-heading"', false);
         $response->assertSee('Finalização via WhatsApp');
+        $pillars = Str::between($response->getContent(), '<section aria-labelledby="pillars-heading"', '</section>');
+        $this->assertSame(3, preg_match_all('/<svg width="18" height="18"[^>]*aria-hidden="true"/', $pillars));
         $response->assertSee('id="concierge-heading"', false);
         $response->assertSee('https://wa.me/5511988887777', false);
         $response->assertSee('Todos os direitos reservados');
@@ -233,8 +235,7 @@ class Phase5BEditorialHomeTest extends TestCase
         $response->assertOk();
         $response->assertDontSee('<script>alert("xss")</script>', false);
         $response->assertSee('R$ 999.999,99');
-        $response->assertSee('R$ 0,00');
-        $response->assertSee('Esgotado');
+        $response->assertDontSee('Esgotado');
         $this->assertLessThanOrEqual(10, $queriesCount);
     }
 

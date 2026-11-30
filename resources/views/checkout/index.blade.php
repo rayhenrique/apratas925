@@ -349,6 +349,8 @@
                             @endif
                         </div>
 
+                        <x-legal.acceptance />
+
                         <x-ui.button
                             type="submit"
                             variant="primary"

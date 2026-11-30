@@ -55,6 +55,27 @@ class UpdateStoreSettingRequest extends FormRequest
                 },
             ],
             'free_shipping_label' => ['required', 'string', 'min:3', 'max:100'],
+            'business_details' => ['sometimes', 'array:trade_name,owner,email,street,number,district,city,state,postal_code,country,cnpj'],
+            'business_details.trade_name' => ['nullable', 'string', 'max:120'],
+            'business_details.owner' => ['nullable', 'string', 'max:120'],
+            'business_details.email' => ['nullable', 'email', 'max:254'],
+            'business_details.street' => ['nullable', 'string', 'max:160'],
+            'business_details.number' => ['nullable', 'string', 'max:20'],
+            'business_details.district' => ['nullable', 'string', 'max:100'],
+            'business_details.city' => ['nullable', 'string', 'max:100'],
+            'business_details.state' => ['nullable', 'string', 'regex:/^(?:AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/iD'],
+            'business_details.postal_code' => ['nullable', 'string', 'regex:/^\d{5}-?\d{3}$/D'],
+            'business_details.country' => ['nullable', 'string', 'max:80'],
+            'business_details.cnpj' => ['nullable', 'string', 'regex:~^(?:[A-Z0-9]{12}\d{2}|[A-Z0-9]{2}\.[A-Z0-9]{3}\.[A-Z0-9]{3}/[A-Z0-9]{4}-\d{2})$~iD'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'business_details.state.regex' => 'Informe uma UF brasileira válida, com duas letras.',
+            'business_details.postal_code.regex' => 'Informe um CEP com oito dígitos.',
+            'business_details.cnpj.regex' => 'Informe um CNPJ com 14 posições, com ou sem pontuação.',
         ];
     }
 }

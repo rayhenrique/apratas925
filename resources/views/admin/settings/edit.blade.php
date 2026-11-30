@@ -6,7 +6,7 @@
     <x-admin.page-header
         eyebrow="Operação"
         title="Configurações da Loja"
-        subtitle="Fonte de verdade em runtime para o número oficial de WhatsApp e o texto de frete grátis exibidos na vitrine."
+        subtitle="Gerencie o atendimento, o frete e os dados empresariais exibidos na loja."
         :breadcrumbs="[
             ['label' => 'Dashboard', 'href' => route('admin.dashboard')],
             ['label' => 'Configurações'],
@@ -45,6 +45,41 @@
                         <strong class="text-ink">{{ $mercadoPagoEnabled ? 'Ativo' : 'Desativado nesta etapa' }}</strong>.
                     </p>
                 </div>
+
+                <fieldset class="space-y-4 border-t border-divider pt-5">
+                    <legend class="pr-3 font-display text-xl text-ink">Dados empresariais</legend>
+                    <p class="text-sm text-graphite">Os dados preenchidos aqui serão exibidos publicamente. O atendimento usa o WhatsApp configurado acima.</p>
+
+                    @if (blank($setting->business_details['cnpj'] ?? null))
+                        <x-ui.alert variant="warning">CNPJ pendente para regularização. Preencha quando o número oficial estiver disponível.</x-ui.alert>
+                    @endif
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        @foreach ([
+                            'trade_name' => ['Nome comercial', 'text', 120],
+                            'owner' => ['Proprietário', 'text', 120],
+                            'email' => ['E-mail', 'email', 254],
+                            'street' => ['Logradouro', 'text', 160],
+                            'number' => ['Número', 'text', 20],
+                            'district' => ['Bairro', 'text', 100],
+                            'city' => ['Cidade', 'text', 100],
+                            'state' => ['UF', 'text', 2],
+                            'postal_code' => ['CEP', 'text', 9],
+                            'country' => ['País', 'text', 80],
+                            'cnpj' => ['CNPJ', 'text', 18],
+                        ] as $key => [$label, $type, $maxLength])
+                            <x-ui.input
+                                :name="'business_details['.$key.']'"
+                                :id="'business-'.$key"
+                                :label="$label"
+                                :type="$type"
+                                :value="old('business_details.'.$key, $setting->business_details[$key] ?? null)"
+                                :error="$errors->first('business_details.'.$key)"
+                                :maxlength="$maxLength"
+                            />
+                        @endforeach
+                    </div>
+                </fieldset>
 
                 <div class="border-t border-divider pt-5">
                     <x-ui.button type="submit" variant="primary" size="lg">

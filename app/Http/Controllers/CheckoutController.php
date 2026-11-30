@@ -9,6 +9,7 @@ use App\Http\Requests\Checkout\CheckoutRequest;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\LegalDocuments;
 use App\Services\OrderService;
 use App\Services\WhatsAppCheckoutService;
 use Illuminate\Http\RedirectResponse;
@@ -107,6 +108,7 @@ class CheckoutController extends Controller
         OrderService $orderService,
     ): RedirectResponse {
         $validated = $request->validated();
+        $safeInput = $request->safe()->except(['checkout_key', 'price_snapshot_hash']);
         $checkoutKey = $validated['checkout_key'];
         /** @var User|null $buyer */
         $buyer = $request->user();
@@ -122,7 +124,7 @@ class CheckoutController extends Controller
         ) {
             return redirect()
                 ->route('checkout.index')
-                ->withInput($request->except(['checkout_key', 'price_snapshot_hash']))
+                ->withInput($safeInput)
                 ->withErrors(['checkout' => 'Sessão de checkout inválida ou expirada. Revise o resumo e tente novamente.']);
         }
 
@@ -153,7 +155,7 @@ class CheckoutController extends Controller
         } catch (OrderIdempotencyConflictException $exception) {
             return redirect()
                 ->route('checkout.index')
-                ->withInput($request->except(['checkout_key', 'price_snapshot_hash']))
+                ->withInput($safeInput)
                 ->withErrors(['checkout' => $exception->getMessage()]);
         }
 
@@ -174,7 +176,7 @@ class CheckoutController extends Controller
 
             return redirect()
                 ->route('checkout.index')
-                ->withInput($request->except(['checkout_key', 'price_snapshot_hash']))
+                ->withInput($safeInput)
                 ->withErrors([
                     'checkout' => 'Esta sessão de checkout expirou. Revise os valores atualizados e confirme novamente.',
                 ]);
@@ -203,7 +205,7 @@ class CheckoutController extends Controller
         ) {
             return redirect()
                 ->route('checkout.index')
-                ->withInput($request->except(['checkout_key', 'price_snapshot_hash']))
+                ->withInput($safeInput)
                 ->withErrors([
                     'checkout' => 'Os valores ou itens do carrinho foram atualizados desde a abertura do checkout. Revise e confirme os novos valores.',
                 ]);
@@ -214,11 +216,12 @@ class CheckoutController extends Controller
             $order = $orderService->createWhatsAppOrder(
                 payload: $orderPayload,
                 buyer: $buyer,
+                legalRecord: LegalDocuments::acceptanceRecord($validated),
             );
         } catch (OrderDomainException $exception) {
             return redirect()
                 ->route('checkout.index')
-                ->withInput($request->except(['checkout_key', 'price_snapshot_hash']))
+                ->withInput($safeInput)
                 ->withErrors(['checkout' => $exception->getMessage()]);
         }
 

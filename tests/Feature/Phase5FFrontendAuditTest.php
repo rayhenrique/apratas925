@@ -272,7 +272,7 @@ class Phase5FFrontendAuditTest extends TestCase
         $this->assertStringContainsString('Disallow: /admin', $robotsTxt);
         $this->assertStringContainsString('Disallow: /checkout', $robotsTxt);
         $this->assertStringContainsString('Disallow: /carrinho', $robotsTxt);
-        $this->assertStringContainsString('Sitemap: /sitemap.xml', $robotsTxt);
+        $this->assertStringContainsString('Sitemap: https://apratas925.com/sitemap.xml', $robotsTxt);
 
         $activeCategory = Category::factory()->create(['name' => 'Brincos', 'slug' => 'brincos', 'is_active' => true]);
         $inactiveCategory = Category::factory()->create(['name' => 'Ocultos', 'slug' => 'ocultos', 'is_active' => false]);

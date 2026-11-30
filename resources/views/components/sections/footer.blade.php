@@ -145,6 +145,21 @@
             </div>
         </div>
 
+        <div class="mt-8 grid gap-5 border-t border-divider pt-5 text-sm text-graphite md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <nav aria-label="Institucional e políticas">
+                <ul class="flex flex-wrap gap-x-5">
+                    @foreach (\App\Services\LegalDocuments::PAGES as $slug => [$label])
+                        <li><a href="{{ route('legal.'.$slug) }}" class="inline-flex min-h-[44px] items-center underline decoration-silver underline-offset-4 hover:text-ink focus-visible:outline-2">{{ $label }}</a></li>
+                    @endforeach
+                </ul>
+            </nav>
+            <div class="space-y-1">
+                @if ($supplier = \App\Services\LegalDocuments::supplier($storeSettings))
+                    <x-legal.supplier :supplier="$supplier" />
+                @endif
+            </div>
+        </div>
+
         <div class="mt-12 flex flex-col gap-3 border-t border-divider pt-6 text-xs text-graphite sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p>&copy; {{ now()->year }} A. Pratas 925. Todos os direitos reservados.</p>

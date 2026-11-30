@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php
-    $brandName = 'A. Pratas 925';
+    $brandName = $organizationData['name'] ?? 'A. Pratas 925';
     $homeStructuredData = [
         '@context' => 'https://schema.org',
         '@graph' => [
@@ -17,6 +17,7 @@
                     '@type' => 'Country',
                     'name' => 'BR',
                 ],
+                ...$organizationData,
             ],
             [
                 '@type' => 'WebSite',

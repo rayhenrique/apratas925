@@ -11,4 +11,4 @@ Disallow: /esqueci-minha-senha
 Disallow: /redefinir-senha
 Disallow: /_design-system
 
-Sitemap: /sitemap.xml
+Sitemap: https://apratas925.com/sitemap.xml

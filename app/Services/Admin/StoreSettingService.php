@@ -28,7 +28,7 @@ class StoreSettingService
      * Atualiza de forma atômica o registro único (`singleton_key = 1`) de `store_settings`,
      * impedindo criação duplicada mesmo sob requisições administrativas concorrentes.
      *
-     * @param  array{whatsapp_number: string, free_shipping_label: string}  $data
+     * @param  array{whatsapp_number: string, free_shipping_label: string, business_details?: array<string, string|null>}  $data
      */
     public function update(array $data): StoreSetting
     {
@@ -51,7 +51,18 @@ class StoreSettingService
             throw new AdminDomainException('O texto de frete grátis deve ter entre 1 e 100 caracteres.');
         }
 
-        return DB::transaction(function () use ($digits, $freeShippingLabel): StoreSetting {
+        $business = [];
+        if (array_key_exists('business_details', $data)) {
+            $details = array_filter($data['business_details'], static fn (?string $value): bool => filled($value));
+            foreach (['state', 'cnpj'] as $field) {
+                if (isset($details[$field])) {
+                    $details[$field] = strtoupper($details[$field]);
+                }
+            }
+            $business['business_details'] = $details === [] ? null : json_encode($details, JSON_THROW_ON_ERROR);
+        }
+
+        return DB::transaction(function () use ($digits, $freeShippingLabel, $business): StoreSetting {
             $now = now();
 
             DB::table('store_settings')->upsert(
@@ -62,10 +73,11 @@ class StoreSettingService
                         'free_shipping_label' => $freeShippingLabel,
                         'created_at' => $now,
                         'updated_at' => $now,
+                        ...$business,
                     ],
                 ],
                 ['singleton_key'],
-                ['whatsapp_number', 'free_shipping_label', 'updated_at'],
+                ['whatsapp_number', 'free_shipping_label', 'updated_at', ...array_keys($business)],
             );
 
             StorefrontLayoutComposer::invalidateSettingsCacheAfterCommit();

@@ -17,6 +17,7 @@ class StoreSetting extends Model
     protected $fillable = [
         'whatsapp_number',
         'free_shipping_label',
+        'business_details',
     ];
 
     /**
@@ -41,6 +42,7 @@ class StoreSetting extends Model
         return [
             'whatsapp_number' => 'string',
             'free_shipping_label' => 'string',
+            'business_details' => 'array',
         ];
     }
 }
