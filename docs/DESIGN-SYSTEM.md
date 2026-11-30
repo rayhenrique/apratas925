@@ -9,15 +9,17 @@ Sistema de design **Luxo Editorial Minimalista (Mobile-First)** consolidado nas 
 ### Paleta de Cores
 | Token CSS | Hex | Uso Editorial |
 | :--- | :--- | :--- |
-| `--color-alabaster` | `#FAFAFA` | Fundo principal da loja |
-| `--color-linen` | `#F5F4F0` | Seções alternadas e fallback `A.925` |
+| `--color-alabaster` | `#F8F7F5` | Fundo principal da loja |
+| `--color-linen` | `#F4F2EE` | Marfim para seções editoriais |
 | `--color-surface` | `#FFFFFF` | Cards, formulários, modais e drawers |
-| `--color-media` | `#F7F7F5` | Container de fotografia (`aspect-[4/5]`) |
-| `--color-ink` | `#141414` | Texto principal, headings e CTAs primários |
-| `--color-graphite` | `#52525B` | Texto secundário (contraste AA/AAA sobre claros) |
-| `--color-silver` | `#C4C7CE` | Acentos metálicos e borda hover |
-| `--color-hairline` | `#E8E6E1` | Borda 1px de cards, fotos e inputs |
-| `--color-divider` | `#E5E5E0` | Divisores horizontais |
+| `--color-media` | `#F8F7F5` | Fundo de fotografia |
+| `--color-secondary` | `#F8F7F5` | Fundo de seções secundárias |
+| `--color-ink` | `#171717` | Texto, títulos e ações primárias |
+| `--color-graphite` | `#626262` | Texto secundário |
+| `--color-silver` | `#BFC3C7` | Acentos metálicos |
+| `--color-hairline` | `#E4E1DC` | Contornos de superfícies |
+| `--color-divider` | `#E4E1DC` | Divisores horizontais |
+| `--color-petrol` | `#263840` | Atendimento na página inicial |
 
 Estados semânticos contidos (sem neon, com alto contraste):
 - Disponível (`--color-status-available` `#1E5631` sobre `#F0F6F2`)

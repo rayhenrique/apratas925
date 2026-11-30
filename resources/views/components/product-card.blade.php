@@ -34,8 +34,7 @@
         : (string) $product->base_price;
     $hasPriceRange = $effectivePricesCents->count() > 1;
 
-    $imagePath = trim((string) ($product->primaryImage?->path ?? ''));
-    $imageSrc = ($imagePath !== '' && ! str_contains($imagePath, '..')) ? $product->primaryImage?->publicUrl() : null;
+    $imageSrc = $product->primaryImage?->storefrontUrl();
     $imageAlt = $product->primaryImage?->alt_text ?: "{$product->name} — Prata {$product->material_purity}";
 
     $topBadge = $isAvailable ? null : 'Esgotado';
@@ -117,7 +116,7 @@
                     href="{{ route('products.show', $product->slug) }}"
                     class="inline-flex min-h-[44px] items-center text-[11px] font-medium uppercase tracking-[0.14em] text-ink underline decoration-silver underline-offset-4 transition-colors duration-200 hover:decoration-ink"
                 >
-                    Ver peça
+                    Ver detalhes
                 </a>
             </div>
         </div>

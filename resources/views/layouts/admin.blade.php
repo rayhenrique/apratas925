@@ -3,7 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#141414">
+    <meta name="theme-color" content="#171717">
+    <x-ui.brand-icons />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
@@ -90,7 +91,7 @@
         <div class="flex flex-col">
             <div class="flex min-h-[68px] items-center justify-between border-b border-surface/10 px-6">
                 <a href="{{ route('admin.dashboard') }}" class="flex flex-col py-2">
-                    <span class="font-display text-base font-normal tracking-[0.16em] text-surface uppercase">A. Pratas 925</span>
+                    <x-ui.brand-mark variant="compact" :light="true" class="w-32" />
                     <span class="text-[10px] font-medium uppercase tracking-[0.2em] text-silver">Administração</span>
                 </a>
             </div>
@@ -196,7 +197,7 @@
         >
             <div>
                 <div class="flex min-h-[64px] items-center justify-between border-b border-surface/10 px-5">
-                    <span class="font-display text-base tracking-[0.16em] text-surface uppercase">A. Pratas 925</span>
+                    <x-ui.brand-mark variant="compact" :light="true" class="w-32" />
                     <button
                         type="button"
                         @click="closeSidebar()"

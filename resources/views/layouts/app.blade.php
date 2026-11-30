@@ -3,7 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#FAFAFA">
+    <meta name="theme-color" content="#F8F7F5">
+    <x-ui.brand-icons />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @hasSection('sensitive')
         <meta name="robots" content="noindex, nofollow">
@@ -20,6 +21,9 @@
         <meta property="og:locale" content="pt_BR">
         @hasSection('og_image')
             <meta property="og:image" content="@yield('og_image')">
+        @elseif (request()->routeIs('home'))
+            <meta property="og:image" content="{{ asset('images/brand/compartilhamento.jpg') }}">
+            <meta property="og:image:alt" content="A. Pratas 925">
         @endif
         @stack('structured_data')
     @endif

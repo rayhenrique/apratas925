@@ -1,119 +1,48 @@
-@props([
-    'heroProduct' => null,
-    'whatsappUrl' => null,
-    'storeSettings' => null,
-])
-
-@php
-    $heroImagePath = trim((string) ($heroProduct?->primaryImage?->path ?? ''));
-    $heroImageSrc = ($heroImagePath !== '' && ! str_contains($heroImagePath, '..'))
-        ? $heroProduct?->primaryImage?->publicUrl()
-        : null;
-    $heroImageAlt = $heroProduct?->primaryImage?->alt_text
-        ?: ($heroProduct ? "{$heroProduct->name} em Prata {$heroProduct->material_purity} — A. Pratas 925" : 'A. Pratas 925 — Joias em Prata 925 Legítima');
-    $shippingLabel = trim((string) ($storeSettings?->free_shipping_label ?: config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil')));
-@endphp
+@props(['heroProduct' => null, 'whatsappUrl' => null])
 
 <section aria-labelledby="hero-heading" class="border-b border-divider bg-linen">
-    <div class="editorial-container py-10 sm:py-16 lg:py-24">
-        <div class="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
-            {{-- Narrativa Editorial --}}
-            <div class="min-w-0 space-y-6 lg:col-span-7">
-                <div data-anim="hero-eyebrow" class="flex items-center gap-3">
-                    <span class="h-px w-8 bg-ink/40" aria-hidden="true"></span>
-                    <p class="text-[11px] font-medium uppercase tracking-[0.24em] text-graphite">
-                        A. Pratas 925 · Curadoria Autoral
-                    </p>
-                </div>
+    <div class="editorial-container grid items-center gap-8 py-9 sm:gap-11 sm:py-14 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-16 lg:py-16">
+        <div class="min-w-0 max-w-xl space-y-5 lg:space-y-6">
+            <h1 id="hero-heading" data-anim="hero-lead" class="text-balance font-display text-[clamp(2.45rem,5.2vw,4.7rem)] leading-[1.04] tracking-[-0.04em] text-ink">
+                Prata 925. Para todos os dias.
+            </h1>
 
-                <h1
-                    id="hero-heading"
-                    data-anim="hero-lead"
-                    class="max-w-2xl font-display text-[2.2rem] leading-[1.08] font-normal tracking-[-0.02em] text-ink sm:text-5xl lg:text-[3.65rem]"
-                >
-                    A luz silenciosa da prata 925 feita para acompanhar todos os dias.
-                </h1>
+            <p data-anim="hero-support" class="max-w-md text-base leading-relaxed text-graphite sm:text-lg">
+                Joias em prata legítima para você usar, presentear e guardar por muito tempo.
+            </p>
 
-                <p data-anim="hero-support" class="max-w-xl text-sm leading-relaxed text-graphite sm:text-base sm:leading-relaxed">
-                    Anéis, correntes, brincos e pulseiras em Prata 925 legítima com estoque verificado por numeração, atendimento próximo e {{ mb_strtolower($shippingLabel, 'UTF-8') }}.
-                </p>
-
-                <div data-anim="hero-support" class="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
-                    <x-ui.button :href="route('products.index')" variant="primary" size="lg" class="w-full sm:w-auto">
-                        Explorar Coleções
-                    </x-ui.button>
-
-                    @if ($whatsappUrl)
-                        <x-ui.button
-                            :href="$whatsappUrl"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            variant="secondary"
-                            size="lg"
-                            class="w-full sm:w-auto"
-                        >
-                            Falar no WhatsApp
-                        </x-ui.button>
-                    @endif
-                </div>
-
-                <dl data-anim="hero-support" class="grid grid-cols-3 divide-x divide-divider border-t border-divider pt-7 text-left">
-                    <div class="pr-3 sm:pr-6">
-                        <dt class="text-[10px] font-medium uppercase tracking-[0.18em] text-graphite">Pureza</dt>
-                        <dd class="mt-1 font-display text-sm sm:text-lg text-ink">Prata 925</dd>
-                    </div>
-                    <div class="px-3 sm:px-6">
-                        <dt class="text-[10px] font-medium uppercase tracking-[0.18em] text-graphite">Envio</dt>
-                        <dd class="mt-1 font-display text-sm sm:text-lg text-ink">Frete Grátis</dd>
-                    </div>
-                    <div class="pl-3 sm:pl-6">
-                        <dt class="text-[10px] font-medium uppercase tracking-[0.18em] text-graphite">Estoque</dt>
-                        <dd class="mt-1 font-display text-sm sm:text-lg text-ink">Por Numeração</dd>
-                    </div>
-                </dl>
+            <div data-anim="hero-support" class="flex flex-wrap items-center gap-x-5 gap-y-3 sm:gap-x-6">
+                <x-ui.button :href="route('products.index')" variant="primary" size="lg">Conhecer as joias</x-ui.button>
+                @if ($whatsappUrl)
+                    <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center text-sm font-medium text-ink underline decoration-silver underline-offset-4 hover:decoration-ink">
+                        Falar pelo WhatsApp
+                    </a>
+                @endif
             </div>
+        </div>
 
-            {{-- Composição Fotográfica 4:5 (estilo galeria editorial, sem excesso de molduras aninhadas) --}}
-            <div class="min-w-0 lg:col-span-5" data-anim="hero-media">
-                <figure class="mx-auto w-full max-w-md">
-                    @if ($heroProduct)
-                        <a
-                            href="{{ route('products.show', $heroProduct->slug) }}"
-                            class="group block rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                            aria-label="Conhecer {{ $heroProduct->name }}"
-                        >
-                            <x-ui.product-media
-                                :src="$heroImageSrc"
-                                :alt="$heroImageAlt"
-                                :priority="true"
-                                class="shadow-[var(--shadow-editorial-hover)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:[&_img]:scale-[1.02]"
-                            />
-                        </a>
-
-                        <figcaption class="mt-4 flex items-baseline justify-between gap-4 border-b border-divider pb-3">
-                            <div class="min-w-0">
-                                @if ($heroProduct->category)
-                                    <p class="truncate text-[10px] font-medium uppercase tracking-[0.2em] text-graphite">
-                                        {{ $heroProduct->category->name }} · Peça em Destaque
-                                    </p>
-                                @endif
-                                <p class="mt-0.5 truncate font-display text-base sm:text-lg text-ink">
-                                    <a href="{{ route('products.show', $heroProduct->slug) }}" class="hover:text-graphite">
-                                        {{ $heroProduct->name }}
-                                    </a>
-                                </p>
-                            </div>
-                            <x-ui.price :amount="$heroProduct->base_price" size="sm" class="shrink-0" />
-                        </figcaption>
-                    @else
+        <div data-anim="hero-media" class="min-w-0">
+            @if ($heroProduct)
+                <figure>
+                    <a href="{{ route('products.show', $heroProduct->slug) }}" class="group relative block" aria-label="Ver detalhes de {{ $heroProduct->name }}">
                         <x-ui.product-media
-                            :alt="$heroImageAlt"
+                            :src="$heroProduct->primaryImage->storefrontUrl()"
+                            :alt="$heroProduct->primaryImage->alt_text ?: $heroProduct->name"
+                            aspect="aspect-[5/4] sm:aspect-[4/3]"
                             :priority="true"
-                            class="shadow-[var(--shadow-editorial-hover)]"
                         />
-                    @endif
+                    </a>
+                    <figcaption class="flex flex-wrap items-center justify-between gap-x-4 border-b border-divider pt-1 text-sm text-ink">
+                        <span class="min-w-0 py-2 wrap-anywhere">{{ $heroProduct->name }}</span>
+                        <a href="{{ route('products.show', $heroProduct->slug) }}" class="inline-flex min-h-[44px] items-center underline decoration-silver underline-offset-4 hover:decoration-ink">Ver detalhes</a>
+                    </figcaption>
                 </figure>
-            </div>
+            @else
+                <div class="relative grid aspect-[5/4] place-items-center bg-secondary p-8 sm:aspect-[4/3]" aria-hidden="true">
+                    <span class="pointer-events-none absolute inset-4 border border-divider sm:inset-6"></span>
+                    <x-ui.brand-mark variant="monogram" class="w-[34%] max-w-36 opacity-80" :decorative="true" />
+                </div>
+            @endif
         </div>
     </div>
 </section>

@@ -10,7 +10,7 @@
     <x-admin.page-header
         eyebrow="Catálogo"
         title="Novo Produto"
-        subtitle="Cadastre as informações principais e o preço base. Após salvar, você poderá enviar imagens e cadastrar variações."
+        subtitle="Cadastre as informações, o preço base e as fotos da joia. Salve para cadastrar as variações."
         :breadcrumbs="[
             ['label' => 'Dashboard', 'href' => route('admin.dashboard')],
             ['label' => 'Produtos', 'href' => route('admin.products.index')],
@@ -24,7 +24,7 @@
         </x-slot:actions>
     </x-admin.page-header>
 
-    <form method="POST" action="{{ route('admin.products.store') }}" class="max-w-4xl space-y-6">
+    <form method="POST" action="{{ route('admin.products.store') }}" enctype="multipart/form-data" class="max-w-4xl space-y-6">
         @csrf
 
         <x-admin.section-card eyebrow="Etapa 1" title="Informações do Produto">
@@ -117,14 +117,15 @@
                 </label>
             </div>
 
-            <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-divider pt-5">
-                <x-ui.button type="submit" variant="primary" size="lg">
-                    Criar Produto
-                </x-ui.button>
-                <x-ui.button :href="route('admin.products.index')" variant="secondary">
-                    Cancelar
-                </x-ui.button>
-            </div>
         </x-admin.section-card>
+
+        <x-admin.section-card eyebrow="Etapa 3" title="Fotos do produto">
+            @include('admin.products._image-upload')
+        </x-admin.section-card>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <x-ui.button type="submit" variant="primary" size="lg">Criar Produto</x-ui.button>
+            <x-ui.button :href="route('admin.products.index')" variant="secondary">Cancelar</x-ui.button>
+        </div>
     </form>
 @endsection

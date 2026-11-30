@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\StoreSetting;
 use App\Services\CartService;
 use App\View\Composers\StorefrontLayoutComposer;
@@ -16,9 +17,21 @@ class HomeController extends Controller
 {
     public function __invoke(CartService $cartService, StorefrontLayoutComposer $layoutComposer): View
     {
+        $representativeImage = Product::query()
+            ->select('product_images.path')
+            ->join('product_images', 'product_images.product_id', '=', 'products.id')
+            ->whereColumn('products.category_id', 'categories.id')
+            ->active()
+            ->whereHas('variants', fn (Builder $query): Builder => $query->active()->inStock())
+            ->where('product_images.is_primary', true)
+            ->orderByDesc('products.id')
+            ->orderBy('product_images.sort_order')
+            ->orderBy('product_images.id')
+            ->limit(1);
+
         $categories = Category::query()
             ->active()
-            ->withCount(['products' => fn (Builder $query): Builder => $query->active()])
+            ->addSelect(['product_cover_path' => $representativeImage])
             ->ordered()
             ->orderBy('id')
             ->get();
@@ -33,8 +46,10 @@ class HomeController extends Controller
                 'primaryImage',
                 'variants' => fn (HasMany $query) => $query->active()->orderBy('id'),
             ])
+            ->withExists(['variants as in_stock' => fn (Builder $query): Builder => $query->active()->inStock()])
+            ->orderByDesc('in_stock')
             ->orderByDesc('id')
-            ->limit(8)
+            ->limit(9)
             ->get();
 
         $featuredProducts->each(static function (Product $product) use ($categoriesById): void {
@@ -43,12 +58,22 @@ class HomeController extends Controller
 
         $storeSettings = $layoutComposer->resolveStoreSettings();
 
-        $heroProduct = $featuredProducts->first(fn (Product $product): bool => $product->primaryImage !== null)
-            ?? $featuredProducts->first();
+        $heroProduct = $featuredProducts->first(fn (Product $product): bool => $product->isAvailableForSale() && $product->primaryImage?->storefrontUrl() !== null);
+        if ($heroProduct === null) {
+            $fallbackCategory = $categories->first(fn (Category $category): bool => ProductImage::storefrontUrlForPath($category->product_cover_path) !== null);
+            if ($fallbackCategory !== null) {
+                $heroProduct = $fallbackCategory->products()
+                    ->availableForSale()
+                    ->whereRelation('primaryImage', 'path', $fallbackCategory->product_cover_path)
+                    ->with('primaryImage')
+                    ->orderByDesc('id')
+                    ->first();
+            }
+        }
 
         return view('home', [
             'categories' => $categories,
-            'featuredProducts' => $featuredProducts,
+            'featuredProducts' => $featuredProducts->reject(fn (Product $product): bool => $product->is($heroProduct))->take(8)->values(),
             'heroProduct' => $heroProduct,
             'storeSettings' => $storeSettings,
             'cartSummary' => $cartService->summary(),

@@ -42,6 +42,9 @@ return [
     'images' => [
         'disk' => 'public',
         'max_kb' => 5120,
+        'batch_max_files' => 8,
+        'batch_max_kb' => 15360,
+        'max_display_edge' => 2400,
         'min_width' => 100,
         'min_height' => 100,
         'max_width' => 4096,

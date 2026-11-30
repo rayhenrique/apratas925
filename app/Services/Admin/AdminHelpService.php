@@ -119,6 +119,7 @@ class AdminHelpService
                 'shortcut_route' => 'admin.categories.index',
                 'steps' => [
                     'Acesse "Categorias" no menu lateral e clique em "Nova Categoria". Informe nome, descrição curta da coleção e o número de "Ordem" (números menores aparecem primeiro no menu e na vitrine).',
+                    'Adicione uma fotografia em "Capa da coleção" para personalizar a página inicial. Na edição, envie outra foto para substituí-la ou marque "Remover capa atual" e salve.',
                     'Para ocultar temporariamente uma coleção sem apagá-la, use a ação de desativar status; categorias inativas deixam de aparecer na loja pública imediatamente.',
                     'Caso precise enviar uma categoria para a lixeira, certifique-se antes de mover ou enviar para a lixeira os produtos vinculados a ela. Categorias na lixeira podem ser restauradas a qualquer momento.',
                 ],
@@ -134,7 +135,7 @@ class AdminHelpService
                 'steps' => [
                     'Em "Produtos", clique em "Novo Produto". Escolha uma categoria ativa, preencha o nome da joia, a descrição curta (exibida no topo da página da peça), a descrição completa e o preço base.',
                     'Marque "Produto ativo" quando desejar disponibilizar a peça no catálogo e marque "Exibir em destaque na Home" para incluí-la na seleção principal da página inicial.',
-                    'Após salvar o cadastro inicial, o painel abrirá automaticamente a tela completa de edição para envio das fotografias e criação das variações/numerações.',
+                    'Adicione as fotos da joia no próprio cadastro. Depois de salvar, o painel abre a edição para você cadastrar as variações e numerações.',
                     'Para revisar peças trazidas do WooCommerce, filtre os Produtos por inativos. Confira o cadastro e a galeria, compare o saldo da variação com o estoque real e confirme o material e o preço por unidade.',
                     'Use o relatório privado para localizar itens que precisam de revisão. A loja vende apenas joias em Prata 925 com preço fixo por unidade.',
                     'Para publicar várias joias, ative as categorias revisadas e abra Produtos > Publicação em lote. Marque as peças da página, confirme a revisão e selecione Publicar joias selecionadas. Confira o resultado e trate as pendências antes de repetir.',
@@ -151,7 +152,9 @@ class AdminHelpService
                 'shortcut_label' => 'Abrir Produtos',
                 'shortcut_route' => 'admin.products.index',
                 'steps' => [
-                    'Na tela de edição do produto, localize a seção de fotografias e selecione um arquivo nos formatos JPEG, PNG ou WebP (até 5 MB, preferencialmente em formato vertical 4:5).',
+                    'Ao criar ou editar um produto, selecione uma ou mais fotos JPEG, PNG ou WebP ou arraste os arquivos para a área de envio. Confira os limites exibidos no formulário.',
+                    'Confira as prévias e use as setas para organizar a ordem de envio. Remova da lista qualquer foto que não queira salvar e marque a principal, se desejar.',
+                    'Na edição, as fotos novas entram no fim da galeria. A principal atual continua selecionada, a menos que você escolha outra.',
                     'Preencha o texto alternativo descrevendo a joia (importante para acessibilidade e buscadores) e marque se ela deve ser a "Imagem Principal" exibida nos cartões da vitrine.',
                     'Para trocar a ordem das miniaturas, altere o número de "Ordem" e clique em "Atualizar". Você também pode substituir o arquivo de uma imagem existente, clicar em "Tornar principal" ou remover fotos antigas.',
                 ],
@@ -318,6 +321,22 @@ class AdminHelpService
                         'module_route' => 'admin.categories.index',
                         'manual_chapter_id' => 'categorias',
                         'manual_chapter_label' => 'Capítulo 02 — Categorias',
+                    ],
+                    [
+                        'question' => 'Como defino a foto de capa de uma coleção?',
+                        'answer' => 'Abra a categoria no painel e envie uma fotografia JPEG, PNG ou WebP de até 5 MB no campo "Capa da coleção". Sem capa própria, a vitrine pode mostrar a foto de uma joia disponível dessa coleção.',
+                        'module_label' => 'Abrir Categorias',
+                        'module_route' => 'admin.categories.index',
+                        'manual_chapter_id' => 'categorias',
+                        'manual_chapter_label' => 'Capítulo 02 — Categorias',
+                    ],
+                    [
+                        'question' => 'Como envio várias fotos ao cadastrar uma joia?',
+                        'answer' => 'Em “Adicionar fotos”, selecione os arquivos ou arraste-os para o formulário. Confira as prévias, organize a ordem com as setas e escolha a principal. As fotos são gravadas quando você salva o produto.',
+                        'module_label' => 'Gerenciar Produtos',
+                        'module_route' => 'admin.products.index',
+                        'manual_chapter_id' => 'fotografias',
+                        'manual_chapter_label' => 'Capítulo 04 — Fotografias',
                     ],
                     [
                         'question' => 'Qual formato e proporção de foto ficam melhores na vitrine?',

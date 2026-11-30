@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Http\Requests\Concerns\NormalizesScalarInput;
+use App\Http\Requests\Concerns\ValidatesProductImageBatch;
 use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -10,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 class UpdateProductRequest extends FormRequest
 {
-    use NormalizesScalarInput;
+    use NormalizesScalarInput, ValidatesProductImageBatch;
 
     public function authorize(): bool
     {
@@ -68,6 +69,7 @@ class UpdateProductRequest extends FormRequest
             'base_price' => ['required', 'string', 'regex:/^\d{1,8}(?:\.\d{1,2})?$/'],
             'is_active' => ['required', 'boolean'],
             'is_featured' => ['required', 'boolean'],
+            ...$this->productImageRules(),
         ];
     }
 }

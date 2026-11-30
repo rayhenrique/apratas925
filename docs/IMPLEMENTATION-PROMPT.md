@@ -1,4 +1,4 @@
-Atue como Frontend Expert e Motion Designer especializado em Laravel, Blade, Tailwind CSS, Alpine.js e GSAP. Implemente a Home principal da loja **A. Pratas 925 (`apratas925.com`)** seguindo rigorosamente `docs/PRD.md`, `docs/DATABASE-SCHEMA.md` e `docs/LANDING-PAGE-SPEC.md`:
+Este documento registra a implementação inicial da Home em Laravel, Blade, Tailwind CSS, Alpine.js e GSAP. Consulte a [identidade visual](IDENTIDADE-VISUAL.md) para a marca, a paleta e a fotografia vigentes.
 
 ## 1. Estrutura Blade (Modular e SSR Nativo)
 Organize as views conectadas aos dados preparados pelo Controller (`$categories`, `$featuredProducts`, `$storeSettings`, `$cartSummary`):

@@ -3,7 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#FAFAFA">
+    <meta name="theme-color" content="#F8F7F5">
+    <x-ui.brand-icons />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
@@ -35,7 +36,7 @@
                 href="{{ route('home') }}"
                 class="inline-flex min-h-[44px] items-center font-display text-lg font-normal tracking-[0.14em] text-ink uppercase"
             >
-                A. Pratas 925
+                <x-ui.brand-mark variant="compact" class="w-28 sm:w-36" />
             </a>
 
             <span class="hidden w-32 sm:block" aria-hidden="true"></span>

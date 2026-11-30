@@ -32,6 +32,7 @@ orders (1) ────< (N) payment_transactions
 - `name`: `string` (100, not null)
 - `slug`: `string` (120, unique, not null)
 - `description`: `text` (nullable)
+- `cover_path`: `string` (nullable). Caminho da capa opcional em WebP no disco público.
 - `is_active`: `boolean` (default `true`, index)
 - `sort_order`: `unsignedInteger` (default `0`)
 - `created_at`, `updated_at`, `deleted_at`: `timestamps` + `softDeletes`

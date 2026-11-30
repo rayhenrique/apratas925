@@ -37,38 +37,15 @@
             @endif
             class="h-full w-full object-cover object-center transition-transform duration-500 ease-[var(--ease-editorial)]"
         >
-        <div
-            x-show="failed"
-            x-cloak
-            class="relative flex h-full w-full flex-col items-center justify-center bg-linen px-4 text-center select-none"
-            role="img"
-            aria-label="{{ $alt }}"
-        >
-            <span class="pointer-events-none absolute inset-2.5 border border-hairline/80" aria-hidden="true"></span>
-            <span class="font-display text-2xl sm:text-[1.7rem] font-normal tracking-[0.18em] text-ink/70">
-                A.925
-            </span>
-            <span class="mt-2.5 h-px w-7 bg-silver" aria-hidden="true"></span>
-            <span class="mt-2.5 text-[9px] font-medium uppercase tracking-[0.24em] text-graphite">
-                Prata 925 Legítima
-            </span>
-        </div>
-    @else
-        <div
-            class="relative flex h-full w-full flex-col items-center justify-center bg-linen px-4 text-center select-none"
-            role="img"
-            aria-label="{{ $alt }}"
-        >
-            <span class="pointer-events-none absolute inset-2.5 border border-hairline/80" aria-hidden="true"></span>
-            <span class="font-display text-2xl sm:text-[1.7rem] font-normal tracking-[0.18em] text-ink/70">
-                A.925
-            </span>
-            <span class="mt-2.5 h-px w-7 bg-silver" aria-hidden="true"></span>
-            <span class="mt-2.5 text-[9px] font-medium uppercase tracking-[0.24em] text-graphite">
-                Prata 925 Legítima
-            </span>
-        </div>
     @endif
+
+    <div @if ($hasValidSrc) x-show="failed" x-cloak @endif
+        class="relative grid h-full w-full place-items-center bg-linen px-4 select-none"
+        role="img" aria-label="{{ $alt }}">
+        <span class="pointer-events-none absolute inset-2.5 border border-hairline" aria-hidden="true"></span>
+        <x-ui.brand-mark variant="monogram" class="w-[34%] max-w-20 opacity-65" :decorative="true" loading="lazy" />
+        <span class="sr-only" aria-hidden="true">A.925</span>
+    </div>
 
     @if ($badge)
         <div class="pointer-events-none absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)]">

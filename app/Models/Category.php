@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Category extends Model
 {
@@ -21,6 +22,7 @@ class Category extends Model
         'name',
         'slug',
         'description',
+        'cover_path',
         'is_active',
         'sort_order',
     ];
@@ -43,6 +45,20 @@ class Category extends Model
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    public function coverUrl(): ?string
+    {
+        if ($this->cover_path === null || ! preg_match('#^categories/[a-f0-9-]+\.webp$#D', $this->cover_path)) {
+            return null;
+        }
+
+        return Storage::disk(config('store.images.disk', 'public'))->url($this->cover_path);
+    }
+
+    public function storefrontCoverUrl(): ?string
+    {
+        return $this->coverUrl() ?? ProductImage::storefrontUrlForPath($this->getAttribute('product_cover_path'));
     }
 
     /**

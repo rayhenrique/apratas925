@@ -201,13 +201,8 @@
                                     role="img"
                                     aria-label="{{ $product->name }} — Prata {{ $product->material_purity }}"
                                 >
-                                    <span class="font-display text-3xl sm:text-4xl font-normal tracking-[0.14em] text-ink/75">
-                                        A.925
-                                    </span>
-                                    <span class="mt-2.5 h-px w-10 bg-silver" aria-hidden="true"></span>
-                                    <span class="mt-2.5 text-[11px] font-medium uppercase tracking-[0.22em] text-graphite">
-                                        Prata {{ $product->material_purity }} Legítima
-                                    </span>
+                                    <x-ui.brand-mark variant="monogram" class="w-[28%] max-w-28 opacity-70" :decorative="true" />
+                                    <span class="sr-only" aria-hidden="true">A.925</span>
                                 </div>
                             @else
                                 <div
@@ -215,13 +210,8 @@
                                     role="img"
                                     aria-label="{{ $product->name }} — Prata {{ $product->material_purity }}"
                                 >
-                                    <span class="font-display text-3xl sm:text-4xl font-normal tracking-[0.14em] text-ink/75">
-                                        A.925
-                                    </span>
-                                    <span class="mt-2.5 h-px w-10 bg-silver" aria-hidden="true"></span>
-                                    <span class="mt-2.5 text-[11px] font-medium uppercase tracking-[0.22em] text-graphite">
-                                        Prata {{ $product->material_purity }} Legítima
-                                    </span>
+                                    <x-ui.brand-mark variant="monogram" class="w-[28%] max-w-28 opacity-70" :decorative="true" />
+                                    <span class="sr-only" aria-hidden="true">A.925</span>
                                 </div>
                             @endif
 

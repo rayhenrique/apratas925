@@ -10,8 +10,10 @@ use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Services\Admin\AdminCatalogService;
 use App\Services\Admin\CuratedCatalogPublicationService;
+use App\Services\Admin\ProductImageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
 use Illuminate\View\View;
@@ -46,6 +48,7 @@ class ProductController extends Controller
 
         return view('admin.products.create', [
             'categories' => Category::query()->ordered()->get(),
+            'imageLimits' => ProductImageService::batchLimits(),
         ]);
     }
 
@@ -61,9 +64,13 @@ class ProductController extends Controller
     public function store(StoreProductRequest $request): RedirectResponse
     {
         $this->authorize('create', Product::class);
+        $data = $request->validated();
+        if (! empty($data['images'])) {
+            $this->authorize('create', ProductImage::class);
+        }
 
         try {
-            $product = $this->catalogService->createProduct($request->validated());
+            $product = $this->catalogService->createProduct($data);
         } catch (AdminDomainException $exception) {
             return redirect()
                 ->back()
@@ -73,7 +80,7 @@ class ProductController extends Controller
 
         return redirect()
             ->route('admin.products.edit', $product)
-            ->with('status', 'Produto criado com sucesso. Agora você pode adicionar imagens e variações.');
+            ->with('status', 'Produto criado com sucesso. Você já pode cadastrar as variações.');
     }
 
     public function edit(Product $product): View
@@ -89,15 +96,21 @@ class ProductController extends Controller
         return view('admin.products.edit', [
             'product' => $product,
             'categories' => Category::query()->ordered()->get(),
+            'imageLimits' => ProductImageService::batchLimits(),
         ]);
     }
 
     public function update(UpdateProductRequest $request, Product $product): RedirectResponse
     {
         $this->authorize('update', $product);
+        $data = $request->validated();
+        if (! empty($data['images'])) {
+            $this->authorize('manageImages', $product);
+            $this->authorize('create', ProductImage::class);
+        }
 
         try {
-            $this->catalogService->updateProduct($product, $request->validated());
+            $this->catalogService->updateProduct($product, $data);
         } catch (AdminDomainException $exception) {
             return redirect()
                 ->back()

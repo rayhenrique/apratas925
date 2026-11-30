@@ -73,7 +73,7 @@
                         Seu carrinho está vazio.
                     </h2>
                     <p class="mx-auto mt-3 max-w-md text-sm leading-relaxed text-graphite">
-                        Explore nossa curadoria em Prata 925 legítima com estoque verificado por numeração e {{ mb_strtolower($shippingLabel, 'UTF-8') }}.
+                        Veja as joias em Prata 925 e confira os tamanhos disponíveis.
                     </p>
                     <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
                         <x-ui.button :href="route('products.index')" variant="primary" size="lg">

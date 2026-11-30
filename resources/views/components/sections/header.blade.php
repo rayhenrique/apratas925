@@ -13,7 +13,7 @@
     $canCheckout = (bool) ($cartSummary['can_checkout'] ?? false);
     $subtotalAmount = (string) ($cartSummary['subtotal_amount'] ?? '0.00');
     $totalAmount = (string) ($cartSummary['total_amount'] ?? '0.00');
-    $desktopCategories = $categories->take(3);
+    $desktopCategories = $categories->take(6);
     $accountRoute = auth()->check()
         ? (auth()->user()->isAdmin() ? route('admin.dashboard') : route('account.orders.index'))
         : route('login');
@@ -24,9 +24,9 @@
     $isCatalogAllActive = request()->routeIs('products.index') && $currentCategorySlug === '';
 @endphp
 
-<header class="sticky top-0 z-30 border-b border-hairline bg-surface/98 backdrop-blur-md">
-    <div class="editorial-container grid min-h-[70px] grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 lg:gap-8 py-2">
-        {{-- Esquerda: Menu Mobile + Navegação Desktop --}}
+<header class="sticky top-0 z-30 border-b border-hairline bg-surface">
+    <div class="editorial-container grid min-h-[62px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 py-1 sm:gap-4 lg:min-h-[69px]">
+        {{-- Menu mobile --}}
         <div class="flex min-w-0 items-center gap-2">
             <button
                 type="button"
@@ -43,38 +43,15 @@
                 </svg>
             </button>
 
-            <nav aria-label="Navegação principal" class="hidden min-w-0 items-center gap-4 xl:gap-6 lg:flex">
-                <a
-                    href="{{ route('products.index') }}"
-                    @if ($isCatalogAllActive) aria-current="page" @endif
-                    class="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap text-xs uppercase tracking-[0.15em] transition-colors duration-200 {{ $isCatalogAllActive ? 'font-medium text-ink underline decoration-ink underline-offset-8' : 'font-medium text-ink/85 hover:text-ink' }}"
-                >
-                    Catálogo
-                </a>
-                @foreach ($desktopCategories as $category)
-                    @php
-                        $isCategoryActive = request()->routeIs('products.index') && $currentCategorySlug === $category->slug;
-                    @endphp
-                    <a
-                        href="{{ route('products.index', ['categoria' => $category->slug]) }}"
-                        @if ($isCategoryActive) aria-current="page" @endif
-                        class="inline-flex min-h-[44px] max-w-[160px] xl:max-w-[200px] items-center truncate whitespace-nowrap text-xs uppercase tracking-[0.14em] transition-colors duration-200 {{ $isCategoryActive ? 'font-medium text-ink underline decoration-ink underline-offset-8' : 'font-normal text-ink/75 hover:text-ink' }}"
-                    >
-                        {{ $category->name }}
-                    </a>
-                @endforeach
-            </nav>
         </div>
 
         {{-- Centro: Marca Editorial --}}
-        <div class="flex shrink-0 justify-center px-1">
+        <div class="flex justify-center">
             <a
                 href="{{ route('home') }}"
                 class="inline-flex min-h-[44px] flex-col items-center justify-center text-ink whitespace-nowrap"
             >
-                <span class="font-display text-[0.95rem] sm:text-[1.25rem] lg:text-[1.35rem] font-normal leading-none tracking-[0.14em] sm:tracking-[0.18em] uppercase">
-                    A. Pratas 925
-                </span>
+                <x-ui.brand-mark variant="compact" class="w-24 min-[360px]:w-28 sm:w-40" />
             </a>
         </div>
 
@@ -97,13 +74,12 @@
             <a
                 href="{{ $accountRoute }}"
                 aria-label="{{ $accountLabel }}"
-                class="touch-target editorial-press hidden items-center justify-center gap-1.5 rounded-[4px] px-2 text-xs font-normal uppercase tracking-[0.14em] text-graphite hover:bg-linen hover:text-ink sm:inline-flex"
+                class="touch-target editorial-press hidden items-center justify-center rounded-[4px] text-ink hover:bg-linen sm:inline-flex"
             >
                 <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="8" r="4" />
                     <path d="M20 21a8 8 0 0 0-16 0" />
                 </svg>
-                <span class="hidden xl:inline">{{ $accountLabel }}</span>
             </a>
 
             <a
@@ -119,18 +95,31 @@
                     <path d="M3 6h18" />
                     <path d="M16 10a4 4 0 0 1-8 0" />
                 </svg>
-                <span class="price-tabular inline-flex min-w-[20px] items-center justify-center rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium leading-none text-surface">
+                <span class="price-tabular absolute top-1.5 right-0 inline-flex min-w-[16px] items-center justify-center rounded-full bg-ink px-1 py-0.5 text-[10px] font-medium leading-none text-surface ring-2 ring-surface sm:static sm:min-w-[20px] sm:px-1.5 sm:ring-0">
                     {{ $itemsCount }}
                 </span>
             </a>
         </div>
     </div>
 
+    <nav aria-label="Navegação principal" class="hidden border-t border-divider lg:block">
+        <div class="editorial-container flex flex-wrap justify-center gap-x-6 xl:gap-x-9">
+            <a href="{{ route('products.index') }}" @if ($isCatalogAllActive) aria-current="page" @endif
+                class="inline-flex min-h-[44px] items-center text-sm font-medium text-ink hover:underline aria-[current=page]:underline underline-offset-6">Todas as joias</a>
+            @foreach ($desktopCategories as $category)
+                <a href="{{ route('products.index', ['categoria' => $category->slug]) }}" @if (request()->routeIs('products.index') && $currentCategorySlug === $category->slug) aria-current="page" @endif
+                    class="inline-flex min-h-[44px] max-w-44 items-center text-sm text-ink hover:underline aria-[current=page]:underline underline-offset-6">
+                    <span class="min-w-0 truncate">{{ $category->name }}</span>
+                </a>
+            @endforeach
+        </div>
+    </nav>
+
     {{-- Navegação de fallback sem JavaScript no mobile --}}
     <noscript>
         <nav aria-label="Navegação essencial sem JavaScript" class="border-t border-divider bg-linen py-2 lg:hidden">
             <div class="editorial-container flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs uppercase tracking-[0.14em] text-ink">
-                <a href="{{ route('products.index') }}" class="py-1 underline">Catálogo</a>
+                <a href="{{ route('products.index') }}" class="py-1 underline">Todas as joias</a>
                 <a href="{{ route('cart.index') }}" class="py-1 underline">Sacola ({{ $itemsCount }})</a>
                 <a href="{{ $accountRoute }}" class="py-1 underline">{{ $accountLabel }}</a>
             </div>
@@ -171,7 +160,7 @@
         class="relative z-10 flex h-dvh w-full max-w-xs flex-col justify-between overscroll-contain bg-surface shadow-[var(--shadow-editorial-drawer)]"
     >
         <div class="flex items-center justify-between border-b border-divider px-5 py-4">
-            <span class="font-display text-lg tracking-[0.12em] text-ink uppercase">A. Pratas 925</span>
+            <x-ui.brand-mark variant="compact" class="w-32" />
             <button
                 type="button"
                 data-autofocus
@@ -200,7 +189,7 @@
                     @click="mobileMenuOpen = false"
                     class="flex min-h-[44px] items-center justify-between border-b border-divider/60 text-sm font-medium uppercase tracking-[0.14em] text-ink"
                 >
-                    <span>Todo o Catálogo</span>
+                    <span>Todas as joias</span>
                 </a>
             </div>
 
@@ -314,7 +303,7 @@
                     @foreach ($categories as $category)
                         <a
                             href="{{ route('products.index', ['categoria' => $category->slug]) }}"
-                            class="inline-flex min-h-[44px] items-center rounded-[4px] border border-hairline bg-alabaster px-3.5 text-xs uppercase tracking-[0.12em] text-ink transition-colors duration-200 hover:border-silver hover:bg-linen"
+                        class="inline-flex min-h-[44px] max-w-full items-center rounded-[4px] border border-hairline bg-alabaster px-3.5 text-sm text-ink transition-colors duration-200 hover:border-silver hover:bg-linen wrap-anywhere"
                         >
                             {{ $category->name }}
                         </a>

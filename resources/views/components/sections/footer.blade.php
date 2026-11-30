@@ -19,13 +19,10 @@
                     href="{{ route('home') }}"
                     class="inline-flex min-h-[44px] items-center font-display text-lg tracking-[0.16em] text-ink uppercase"
                 >
-                    A. Pratas 925
+                    <x-ui.brand-mark class="w-40" />
                 </a>
                 <p class="mt-3 max-w-sm text-sm leading-relaxed text-graphite">
-                    Joias em Prata 925 legítima com curadoria minimalista, estoque real por variação e {{ mb_strtolower($shippingLabel, 'UTF-8') }}.
-                </p>
-                <p class="mt-5 text-[11px] font-medium uppercase tracking-[0.14em] text-graphite">
-                    Prata 925 Legítima · Envio Nacional
+                    Joias em prata 925 legítima, com atendimento próximo e entrega em todo o Brasil.
                 </p>
             </div>
 

@@ -7,6 +7,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [Não publicado]
+
+- Aplica a nova identidade da A. Pratas 925 à vitrine e ao painel, com navegação responsiva, recursos de marca otimizados e uma Home que prioriza fotos de joias disponíveis.
+- Permite adicionar, organizar e escolher a foto principal de um lote no cadastro e na edição de produtos. O processamento reaproveita a validação de imagens, gera WebP e reverte as gravações parciais quando um arquivo falha.
+- Adiciona capa de coleção opcional com uma migration incremental e atualiza o Manual, a Central de Ajuda e a documentação visual.
+
 ## [v0.4.0] - 2026-11-29
 
 - Adiciona o crédito institucional da KL Tecnologia à vitrine, ao painel e aos guias administrativos.

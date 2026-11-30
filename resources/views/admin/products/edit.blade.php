@@ -48,7 +48,7 @@
     <div class="space-y-8">
         {{-- Seção 1: Informações e Preço Base --}}
         <x-admin.section-card id="dados-produto" eyebrow="Seção 1" title="Informações Principais e Preço Base">
-            <form method="POST" action="{{ route('admin.products.update', $product) }}" class="space-y-5">
+            <form method="POST" action="{{ route('admin.products.update', $product) }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
                 @method('PUT')
 
@@ -138,6 +138,8 @@
                     </label>
                 </div>
 
+                @include('admin.products._image-upload', ['hasExistingPrimary' => $product->images->contains('is_primary', true)])
+
                 <div class="border-t border-divider pt-5">
                     <x-ui.button type="submit" variant="primary" size="lg">
                         Salvar Produto
@@ -153,88 +155,7 @@
             title="Imagens do Produto"
             subtitle="Formatos aceitos: JPEG, PNG ou WebP · Tamanho máximo: {{ $maxImageMb }} MB · Dimensões entre {{ $minImageW }}×{{ $minImageW }} px e {{ $maxImageW }}×{{ $maxImageW }} px (proporção recomendada 4:5)."
         >
-            <form
-                method="POST"
-                action="{{ route('admin.products.images.store', $product) }}"
-                enctype="multipart/form-data"
-                x-data="imageUploadPreview"
-                class="mb-6 rounded-[4px] border border-hairline bg-linen/70 p-4 sm:p-5"
-            >
-                @csrf
-
-                <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    <div class="space-y-3 lg:col-span-9">
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <div class="sm:col-span-2">
-                                <label for="new-product-image" class="mb-1.5 block text-xs font-medium uppercase tracking-[0.12em] text-graphite">
-                                    Arquivo de imagem *
-                                </label>
-                                <input
-                                    id="new-product-image"
-                                    x-ref="fileInput"
-                                    type="file"
-                                    name="image"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    required
-                                    @change="onFileChange($event)"
-                                    class="block min-h-[44px] w-full rounded-[4px] border border-hairline bg-surface px-3 py-2 text-sm text-ink file:mr-3 file:rounded-[4px] file:border-0 file:bg-ink file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-surface"
-                                >
-                            </div>
-
-                            <x-ui.input
-                                name="sort_order"
-                                id="new-image-sort-order"
-                                type="number"
-                                label="Ordem"
-                                min="0"
-                                inputmode="numeric"
-                                placeholder="0"
-                            />
-                        </div>
-
-                        <div class="flex flex-wrap items-end gap-4">
-                            <div class="min-w-[220px] flex-1">
-                                <x-ui.input
-                                    name="alt_text"
-                                    id="new-image-alt"
-                                    label="Texto alternativo (acessibilidade)"
-                                    placeholder="Ex.: Anel em Prata 925 vista frontal"
-                                />
-                            </div>
-
-                            <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-ink">
-                                <input type="hidden" name="is_primary" value="0">
-                                <input type="checkbox" name="is_primary" value="1" class="h-4 w-4 rounded-[2px] border-hairline accent-[#141414]">
-                                <span>Definir como principal</span>
-                            </label>
-
-                            <x-ui.button type="submit" variant="primary">
-                                Enviar Imagem
-                            </x-ui.button>
-                        </div>
-                    </div>
-
-                    {{-- Preview Local (UI-only via URL.createObjectURL) --}}
-                    <div class="flex items-center justify-center lg:col-span-3">
-                        <div class="w-28 overflow-hidden rounded-[4px] border border-hairline bg-surface p-2 text-center">
-                            <template x-if="previewUrl">
-                                <div class="space-y-1.5">
-                                    <img :src="previewUrl" alt="Pré-visualização local" class="aspect-[4/5] w-full rounded-[2px] object-cover">
-                                    <p class="truncate text-[10px] text-graphite" x-text="fileName"></p>
-                                    <p class="price-tabular text-[10px] text-graphite" x-text="fileSize"></p>
-                                    <button type="button" @click="clear($refs.fileInput)" class="text-[10px] font-medium uppercase tracking-[0.12em] text-status-soldout underline">
-                                        Limpar
-                                    </button>
-                                </div>
-                            </template>
-                            <div x-show="!previewUrl" class="flex aspect-[4/5] flex-col items-center justify-center bg-linen px-2 text-[10px] uppercase tracking-[0.12em] text-graphite">
-                                <span>Preview</span>
-                                <span class="mt-1 text-silver">4:5</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </form>
+            <a href="#novas-imagens" class="mb-4 inline-flex min-h-[44px] items-center text-sm text-ink underline underline-offset-4">Adicionar fotos no formulário do produto</a>
 
             @if ($product->images->isEmpty())
                 <x-admin.empty-state

@@ -58,6 +58,8 @@ class UpdateCategoryRequest extends FormRequest
                 Rule::unique('categories', 'slug')->ignore($category?->id),
             ],
             'description' => ['nullable', 'string', 'max:2000'],
+            'cover' => ['nullable', 'file', 'max:'.config('store.images.max_kb', 5120)],
+            'remove_cover' => ['sometimes', 'boolean', 'prohibits:cover'],
             'is_active' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:100000'],
         ];

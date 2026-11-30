@@ -237,48 +237,103 @@ Alpine.data('adminReleaseModal', (config = {}) => ({
     },
 }));
 
-Alpine.data('imageUploadPreview', () => ({
-    previewUrl: null,
-    fileName: '',
-    fileSize: '',
+Alpine.data('productImageBatch', (limits) => ({
+    items: [],
+    primaryId: null,
+    nextId: 0,
+    enhanced: false,
+    dragging: false,
+    error: '',
+    status: '',
 
-    onFileChange(event) {
-        this.revoke();
-        const file = event?.target?.files?.[0];
-        if (!file) {
-            this.fileName = '';
-            this.fileSize = '';
-            return;
-        }
-
-        this.fileName = file.name;
-        this.fileSize = file.size >= 1024 * 1024
-            ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
-            : `${Math.max(1, Math.round(file.size / 1024))} KB`;
-
-        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-            this.previewUrl = URL.createObjectURL(file);
+    init() {
+        try {
+            const transfer = new DataTransfer();
+            const input = this.$refs.fileInput;
+            input.files = transfer.files;
+            this.enhanced = true;
+        } catch {
+            // The native multiple-file input remains usable.
         }
     },
 
-    clear(inputRef) {
-        this.revoke();
-        this.fileName = '';
-        this.fileSize = '';
-        if (inputRef) {
-            inputRef.value = '';
-        }
+    get primaryIndex() {
+        return this.primaryId === null ? '' : this.items.findIndex(item => item.id === this.primaryId);
     },
 
-    revoke() {
-        if (this.previewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-            URL.revokeObjectURL(this.previewUrl);
+    positionLabel(item, index) {
+        const order = 'Foto ' + (index + 1);
+        return this.primaryId === item.id ? order + ' · Principal' : order;
+    },
+
+    chooseFiles(event) {
+        if (this.enhanced) this.add(event.target.files);
+    },
+
+    dropFiles(event) {
+        this.dragging = false;
+        if (this.enhanced) this.add(event.dataTransfer.files);
+    },
+
+    add(files) {
+        this.error = '';
+        const incoming = Array.from(files);
+        const accepted = ['image/jpeg', 'image/png', 'image/webp'];
+        const totalBytes = this.items.reduce((total, item) => total + item.file.size, 0)
+            + incoming.reduce((total, file) => total + file.size, 0);
+
+        if (this.items.length + incoming.length > limits.count) {
+            this.error = 'Selecione no máximo ' + limits.count + ' fotos por envio.';
+        } else if (incoming.some(file => file.type && !accepted.includes(file.type))) {
+            this.error = 'Selecione somente arquivos JPEG, PNG ou WebP.';
+        } else if (incoming.some(file => file.size > limits.fileBytes) || totalBytes > limits.totalBytes) {
+            this.error = 'As fotos ultrapassam o limite por arquivo ou por envio.';
+        } else if (incoming.length > 0) {
+            this.items.push(...incoming.map(file => ({
+                file,
+                id: this.nextId++,
+                url: URL.createObjectURL(file),
+            })));
+            this.status = this.items.length + ' foto(s) na fila de envio.';
         }
-        this.previewUrl = null;
+
+        this.sync();
+    },
+
+    move(index, offset) {
+        const target = index + offset;
+        if (target < 0 || target >= this.items.length) return;
+
+        const [item] = this.items.splice(index, 1);
+        this.items.splice(target, 0, item);
+        this.status = item.file.name + ' movida para a posição ' + (target + 1) + '.';
+        this.sync();
+    },
+
+    choosePrimary(item) {
+        const selected = this.primaryId !== item.id;
+        this.primaryId = selected ? item.id : null;
+        this.status = selected ? item.file.name + ' será a foto principal.' : 'Seleção de foto principal removida.';
+    },
+
+    remove(index) {
+        const [item] = this.items.splice(index, 1);
+        if (this.primaryId === item.id) this.primaryId = null;
+        URL.revokeObjectURL(item.url);
+        this.error = '';
+        this.status = item.file.name + ' removida.';
+        this.sync();
+        this.$refs.fileInput.focus();
+    },
+
+    sync() {
+        const transfer = new DataTransfer();
+        this.items.forEach(item => transfer.items.add(item.file));
+        this.$refs.fileInput.files = transfer.files;
     },
 
     destroy() {
-        this.revoke();
+        this.items.forEach(item => URL.revokeObjectURL(item.url));
     },
 }));
 

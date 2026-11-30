@@ -1,5 +1,7 @@
 # LANDING-PAGE-SPEC — A. Pratas 925 (`apratas925.com`)
 
+O [guia de identidade visual](IDENTIDADE-VISUAL.md) registra a evolução da Home, da marca e da fotografia sobre esta especificação inicial.
+
 ## 1. Visão Geral e Objetivo
 Esta especificação define o design, a narrativa visual, a experiência **mobile-first** e o roteiro de animações da **Home principal da loja A. Pratas 925 (`apratas925.com`)**.
 

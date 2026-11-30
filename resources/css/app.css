@@ -9,15 +9,17 @@
     --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 
     /* Paleta Editorial Minimalista (LANDING-PAGE-SPEC.md) */
-    --color-alabaster: #FAFAFA;
-    --color-linen: #F5F4F0;
+    --color-alabaster: #F8F7F5;
+    --color-linen: #F4F2EE;
     --color-surface: #FFFFFF;
-    --color-media: #F7F7F5;
-    --color-ink: #141414;
-    --color-graphite: #52525B;
-    --color-silver: #C4C7CE;
-    --color-hairline: #E8E6E1;
-    --color-divider: #E5E5E0;
+    --color-media: #F8F7F5;
+    --color-secondary: #F8F7F5;
+    --color-ink: #171717;
+    --color-graphite: #626262;
+    --color-silver: #BFC3C7;
+    --color-hairline: #E4E1DC;
+    --color-divider: #E4E1DC;
+    --color-petrol: #263840;
 
     /* Estados Semânticos Editoriais (alto contraste, sem neon) */
     --color-status-available: #1E5631;

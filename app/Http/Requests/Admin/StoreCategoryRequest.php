@@ -47,6 +47,7 @@ class StoreCategoryRequest extends FormRequest
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'slug' => ['required', 'string', 'min:2', 'max:120', 'regex:/^[a-z0-9-]+$/', Rule::unique('categories', 'slug')],
             'description' => ['nullable', 'string', 'max:2000'],
+            'cover' => ['nullable', 'file', 'max:'.config('store.images.max_kb', 5120)],
             'is_active' => ['required', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:100000'],
         ];

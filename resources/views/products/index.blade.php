@@ -27,8 +27,6 @@
     $pageDescription = $activeCategory?->description
         ?: 'Explore anéis, correntes, brincos, pulseiras e pingentes em Prata 925 legítima com estoque real por variação e Frete Grátis para Todo o Brasil.';
 
-    $shippingLabel = trim((string) ($storeSettings?->free_shipping_label ?: config('store.free_shipping_label', 'Frete Grátis para Todo o Brasil')));
-
     $shouldNoIndex = $searchQuery !== ''
         || $selectedSort !== 'destaque'
         || ($selectedCategorySlug !== '' && $activeCategory === null);
@@ -107,9 +105,6 @@
 
                 <div class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
                     <div class="max-w-2xl space-y-2.5">
-                        <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-graphite">
-                            Prata 925 Legítima · {{ $shippingLabel }}
-                        </p>
                         <h1
                             id="catalog-heading"
                             class="font-display text-[2rem] leading-[1.14] font-normal tracking-[-0.015em] text-ink sm:text-4xl lg:text-[2.75rem] break-words"
@@ -119,7 +114,7 @@
                             @elseif ($searchQuery !== '')
                                 Resultados para "{{ $searchQuery }}"
                             @else
-                                Catálogo Prata 925
+                                Todas as joias
                             @endif
                         </h1>
                         <p class="text-sm leading-relaxed text-graphite sm:text-base break-words">
@@ -127,7 +122,7 @@
                         </p>
                     </div>
 
-                    <p class="price-tabular shrink-0 text-xs font-medium uppercase tracking-[0.16em] text-graphite">
+                    <p class="price-tabular shrink-0 text-sm text-graphite">
                         {{ $products->total() }} {{ $products->total() === 1 ? 'peça encontrada' : 'peças encontradas' }}
                     </p>
                 </div>

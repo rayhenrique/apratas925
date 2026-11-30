@@ -7,8 +7,11 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class Phase5BEditorialHomeTest extends TestCase
@@ -141,7 +144,8 @@ class Phase5BEditorialHomeTest extends TestCase
         $response->assertSee('Correntes');
         $response->assertSee('Anel Solitário Minimal');
         $response->assertSee('Corrente Veneziana 45cm');
-        $response->assertSee('A partir de');
+        $response->assertViewHas('heroProduct', fn (Product $product): bool => $product->is($heroFeatured));
+        $response->assertViewHas('featuredProducts', fn ($products): bool => $products->modelKeys() === [$soldOutFeatured->id]);
         $response->assertSee('Esgotado');
         $response->assertSee('/storage/products/anel-solitario-minimal.jpg', false);
         $response->assertSee('A.925');
@@ -239,9 +243,44 @@ class Phase5BEditorialHomeTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertOk();
-        $response->assertSee('Novas peças em preparação');
-        $response->assertSee('A.925');
+        $response->assertSee('Prata 925. Para todos os dias.');
+        $response->assertSee('No momento, não há outras joias em destaque.');
+        $response->assertSee('monograma-escuro.webp');
         $response->assertSee(route('products.index'), false);
+    }
+
+    public function test_collection_cover_can_be_uploaded_replaced_and_removed_and_rejects_invalid_files(): void
+    {
+        $disk = Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+        $fields = ['name' => 'Brincos', 'slug' => 'brincos', 'is_active' => '1', 'sort_order' => '1'];
+
+        $this->actingAs($admin)->post(route('admin.categories.store'), $fields + [
+            'cover' => UploadedFile::fake()->createWithContent('falsa.webp', 'arquivo inválido'),
+        ])->assertSessionHasErrors('cover');
+        $this->assertDatabaseMissing('categories', ['slug' => 'brincos']);
+
+        $this->post(route('admin.categories.store'), $fields + [
+            'cover' => UploadedFile::fake()->image('capa.png', 180, 145),
+        ])->assertSessionHasNoErrors();
+        $category = Category::query()->where('slug', 'brincos')->firstOrFail();
+        $oldCover = $category->cover_path;
+        $disk->assertExists($oldCover);
+        $this->assertSame(IMAGETYPE_WEBP, getimagesizefromstring($disk->get($oldCover))[2]);
+        $this->get(route('home'))->assertSee($category->coverUrl(), false);
+
+        $this->put(route('admin.categories.update', $category), $fields + [
+            'cover' => UploadedFile::fake()->image('substituta.jpg', 200, 180),
+        ])->assertSessionHasNoErrors();
+        $category->refresh();
+        $this->assertNotSame($oldCover, $category->cover_path);
+        $disk->assertExists($category->cover_path);
+        $disk->assertMissing($oldCover);
+
+        $newCover = $category->cover_path;
+        $this->put(route('admin.categories.update', $category), $fields + ['remove_cover' => '1'])->assertSessionHasNoErrors();
+        $this->assertNull($category->fresh()->cover_path);
+        $disk->assertMissing($newCover);
     }
 
     public function test_editorial_home_hides_whatsapp_links_when_whatsapp_checkout_is_disabled(): void
@@ -260,7 +299,7 @@ class Phase5BEditorialHomeTest extends TestCase
 
         $response->assertOk();
         $response->assertDontSee('https://wa.me/', false);
-        $response->assertSee('Explorar catálogo');
+        $response->assertSee('Conhecer as joias');
     }
 
     public function test_editorial_home_preserves_progressive_enhancement_and_motion_accessibility_contracts(): void

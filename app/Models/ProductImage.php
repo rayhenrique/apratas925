@@ -69,4 +69,16 @@ class ProductImage extends Model
 
         return Storage::disk($disk)->url($this->path);
     }
+
+    public function storefrontUrl(): ?string
+    {
+        return self::storefrontUrlForPath($this->path);
+    }
+
+    public static function storefrontUrlForPath(?string $path): ?string
+    {
+        $path = trim($path ?? '');
+
+        return $path === '' || str_contains($path, '..') ? null : Storage::disk(config('store.images.disk', 'public'))->url($path);
+    }
 }

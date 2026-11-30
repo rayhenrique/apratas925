@@ -6,6 +6,7 @@ use App\Exceptions\Admin\ProductImageException;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Services\WooCommerceImageSource;
+use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ProductImageService
@@ -36,7 +38,7 @@ class ProductImageService
      *
      * @return array{mime: string, extension: string, width: int, height: int, sanitized_binary: string}
      */
-    public function validateUploadedImage(UploadedFile $file, bool $convertToWebp = false, bool $recovery = false): array
+    public function validateUploadedImage(UploadedFile $file, bool $convertToWebp = false, bool $recovery = false, ?int $resizeTo = null): array
     {
         if (! $file->isValid()) {
             throw new ProductImageException('O arquivo de imagem enviado é inválido ou falhou no upload.');
@@ -138,6 +140,12 @@ class ProductImageService
             }
             $finalWidth = imagesx($sourceImage);
             $finalHeight = imagesy($sourceImage);
+            $longEdge = max($finalWidth, $finalHeight);
+            if ($resizeTo !== null && $longEdge > $resizeTo) {
+                $scale = min(1, max($resizeTo / $longEdge, $minWidth / $finalWidth, $minHeight / $finalHeight));
+                $finalWidth = (int) round($finalWidth * $scale);
+                $finalHeight = (int) round($finalHeight * $scale);
+            }
         }
 
         $cleanCanvas = imagecreatetruecolor($finalWidth, $finalHeight);
@@ -156,7 +164,7 @@ class ProductImageService
             imagefilledrectangle($cleanCanvas, 0, 0, $finalWidth, $finalHeight, (int) $white);
         }
 
-        $copied = $recovery
+        $copied = $recovery || $finalWidth !== imagesx($sourceImage) || $finalHeight !== imagesy($sourceImage)
             ? imagecopyresampled($cleanCanvas, $sourceImage, 0, 0, 0, 0, $finalWidth, $finalHeight, $width, $height)
             : imagecopy($cleanCanvas, $sourceImage, 0, 0, 0, 0, $finalWidth, $finalHeight);
         if (! $copied) {
@@ -187,12 +195,70 @@ class ProductImageService
         ];
     }
 
+    /** @return array{count: int, fileBytes: int, totalBytes: int} */
+    public static function batchLimits(): array
+    {
+        $count = (int) config('store.images.batch_max_files', 8);
+        $fileBytes = (int) config('store.images.max_kb', 5120) * 1024;
+        $totalBytes = (int) config('store.images.batch_max_kb', 15360) * 1024;
+        $phpFiles = (int) ini_get('max_file_uploads');
+        $phpFileBytes = ini_parse_quantity((string) ini_get('upload_max_filesize'));
+        $phpPostBytes = ini_parse_quantity((string) ini_get('post_max_size'));
+        if ($phpPostBytes > 0) {
+            $totalBytes = min($totalBytes, max(0, $phpPostBytes - 64 * 1024));
+        }
+
+        return [
+            'count' => min($count, max(0, $phpFiles)),
+            'fileBytes' => min($fileBytes, $totalBytes, $phpFileBytes > 0 ? $phpFileBytes : $fileBytes),
+            'totalBytes' => $totalBytes,
+        ];
+    }
+
+    /**
+     * @param  Closure(): Product  $save
+     * @param  list<UploadedFile>  $uploads
+     */
+    public function saveProductWithUploads(Closure $save, array $uploads, ?int $primary): Product
+    {
+        if ($uploads === []) {
+            return DB::transaction($save, attempts: 3);
+        }
+
+        $written = [];
+        try {
+            return DB::transaction(function () use ($save, $uploads, $primary, &$written): Product {
+                $product = $save();
+                foreach ($uploads as $index => $file) {
+                    try {
+                        $image = $this->store($product, $file, ['is_primary' => $index === $primary], optimize: true);
+                        $written[] = $image->path;
+                    } catch (ProductImageException $exception) {
+                        throw ValidationException::withMessages(["images.$index" => $exception->getMessage()]);
+                    }
+                }
+
+                return $product;
+            });
+        } catch (Throwable $exception) {
+            if ($written !== []) {
+                $this->discardUnlinkedFiles(Storage::disk(config('store.images.disk', 'public')), $written);
+            }
+
+            throw $exception;
+        }
+    }
+
     /**
      * @param  array{alt_text?: string|null, is_primary?: bool, sort_order?: int|null}  $attributes
      */
-    public function store(Product $product, UploadedFile $file, array $attributes = [], ?string $importKey = null): ProductImage
+    public function store(Product $product, UploadedFile $file, array $attributes = [], ?string $importKey = null, bool $optimize = false): ProductImage
     {
-        $validatedImage = $this->validateUploadedImage($file, $importKey !== null);
+        $validatedImage = $this->validateUploadedImage(
+            $file,
+            convertToWebp: $importKey !== null || $optimize,
+            resizeTo: $optimize ? (int) config('store.images.max_display_edge', 2400) : null,
+        );
         $diskName = (string) config('store.images.disk', 'public');
         $disk = Storage::disk($diskName);
 
@@ -204,11 +270,11 @@ class ProductImageService
             throw new ProductImageException('Caminho de destino da imagem inválido.');
         }
 
-        if ($importKey === null && ! $disk->put($relativePath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
-            throw new ProductImageException('Falha ao gravar o arquivo de imagem no armazenamento público.');
-        }
-
         try {
+            if ($importKey === null && ! $disk->put($relativePath, $validatedImage['sanitized_binary'], ['visibility' => 'public'])) {
+                throw new ProductImageException('Falha ao gravar o arquivo de imagem no armazenamento público.');
+            }
+
             return DB::transaction(function () use ($product, $relativePath, $attributes, $importKey, $disk, $validatedImage): ProductImage {
                 $lockedProduct = Product::withTrashed()
                     ->whereKey($product->id)
@@ -268,7 +334,7 @@ class ProductImageService
             }, attempts: 3);
         } catch (Throwable $exception) {
             if ($importKey === null) {
-                $this->safeDeleteFromDisk($disk, $relativePath);
+                $this->discardUnlinkedFiles($disk, [$relativePath]);
             }
 
             throw $exception;
@@ -649,6 +715,25 @@ class ProductImageService
         return $binary;
     }
 
+    /** @param list<string> $paths */
+    private function discardUnlinkedFiles(Filesystem $disk, array $paths): void
+    {
+        try {
+            $linked = ProductImage::query()->useWritePdo()->whereIn('path', $paths)->pluck('path')->all();
+        } catch (Throwable $exception) {
+            Log::warning('Não foi possível verificar os vínculos para limpar imagens após uma falha.', [
+                'paths' => $paths,
+                'exception_class' => $exception::class,
+            ]);
+
+            return;
+        }
+
+        foreach (array_diff($paths, $linked) as $path) {
+            $this->safeDeleteFromDisk($disk, $path);
+        }
+    }
+
     private function safeDeleteFromDisk(Filesystem $disk, string $path): void
     {
         if (! $this->isManagedPath($path)) {
@@ -656,8 +741,8 @@ class ProductImageService
         }
 
         try {
-            if ($disk->exists($path)) {
-                $disk->delete($path);
+            if ($disk->exists($path) && ! $disk->delete($path)) {
+                Log::warning('O disco público recusou a remoção da imagem gerenciada.', ['path' => $path]);
             }
         } catch (Throwable $exception) {
             Log::warning('Falha ao remover arquivo de imagem gerenciado no disco público.', [

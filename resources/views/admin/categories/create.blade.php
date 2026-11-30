@@ -22,7 +22,7 @@
 
     <div class="max-w-3xl">
         <x-admin.section-card title="Dados da Categoria">
-            <form method="POST" action="{{ route('admin.categories.store') }}" class="space-y-5">
+            <form method="POST" action="{{ route('admin.categories.store') }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -59,6 +59,8 @@
                         <p id="description-error" class="text-xs font-medium text-status-soldout" role="alert">{{ $descError }}</p>
                     @endif
                 </div>
+
+                @include('admin.categories._cover')
 
                 <div class="flex flex-wrap items-end gap-6">
                     <div class="w-36">

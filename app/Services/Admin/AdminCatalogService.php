@@ -3,6 +3,7 @@
 namespace App\Services\Admin;
 
 use App\Exceptions\Admin\AdminDomainException;
+use App\Exceptions\Admin\ProductImageException;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -10,11 +11,17 @@ use App\Services\CartService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AdminCatalogService
 {
     public const UNVERIFIED_MATERIAL = 'A confirmar';
+
+    public function __construct(private readonly ProductImageService $images) {}
 
     /**
      * @param  array{q?: string|null, status?: string|null, trashed?: string|null, ordenar?: string|null}  $filters
@@ -58,17 +65,7 @@ class AdminCatalogService
      */
     public function createCategory(array $data): Category
     {
-        return DB::transaction(function () use ($data): Category {
-            return Category::query()->create([
-                'name' => trim((string) $data['name']),
-                'slug' => Str::slug((string) $data['slug']),
-                'description' => isset($data['description']) && trim((string) $data['description']) !== ''
-                    ? trim((string) $data['description'])
-                    : null,
-                'is_active' => (bool) ($data['is_active'] ?? true),
-                'sort_order' => max(0, (int) ($data['sort_order'] ?? 0)),
-            ]);
-        }, attempts: 3);
+        return $this->saveCategory($data);
     }
 
     /**
@@ -76,24 +73,71 @@ class AdminCatalogService
      */
     public function updateCategory(Category $category, array $data): Category
     {
-        return DB::transaction(function () use ($category, $data): Category {
-            $locked = Category::query()
-                ->whereKey($category->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        return $this->saveCategory($data, $category);
+    }
 
-            $locked->update([
-                'name' => trim((string) $data['name']),
-                'slug' => Str::slug((string) $data['slug']),
-                'description' => isset($data['description']) && trim((string) $data['description']) !== ''
-                    ? trim((string) $data['description'])
-                    : null,
-                'is_active' => (bool) ($data['is_active'] ?? false),
-                'sort_order' => max(0, (int) ($data['sort_order'] ?? 0)),
-            ]);
+    /** @param array<string, mixed> $data */
+    private function saveCategory(array $data, ?Category $category = null): Category
+    {
+        $disk = Storage::disk(config('store.images.disk', 'public'));
+        $newCover = null;
+        $coverBinary = null;
+        if (isset($data['cover'])) {
+            try {
+                $image = $this->images->validateUploadedImage(
+                    $data['cover'],
+                    convertToWebp: true,
+                    resizeTo: (int) config('store.images.max_display_edge', 2400),
+                );
+            } catch (ProductImageException $exception) {
+                throw ValidationException::withMessages(['cover' => $exception->getMessage()]);
+            }
+            $newCover = 'categories/'.Str::uuid().'.webp';
+            $coverBinary = $image['sanitized_binary'];
+        }
 
-            return $locked->fresh();
-        }, attempts: 3);
+        try {
+            if ($newCover !== null && ! $disk->put($newCover, $coverBinary)) {
+                throw ValidationException::withMessages(['cover' => 'Não foi possível salvar a capa. Tente novamente.']);
+            }
+
+            return DB::transaction(function () use ($category, $data, $disk, $newCover): Category {
+                $saved = $category === null ? new Category : Category::query()->lockForUpdate()->findOrFail($category->id);
+                $previousCover = $saved->cover_path;
+                $saved->fill([
+                    'name' => trim((string) $data['name']),
+                    'slug' => Str::slug((string) $data['slug']),
+                    'description' => isset($data['description']) && trim((string) $data['description']) !== ''
+                        ? trim((string) $data['description'])
+                        : null,
+                    'is_active' => (bool) ($data['is_active'] ?? ($category === null)),
+                    'sort_order' => max(0, (int) ($data['sort_order'] ?? 0)),
+                ]);
+                if ($newCover !== null || ($data['remove_cover'] ?? false)) {
+                    $saved->cover_path = $newCover;
+                }
+                $saved->save();
+                if ($previousCover !== null && $previousCover !== $saved->cover_path && preg_match('#^categories/[a-f0-9-]+\.webp$#D', $previousCover)) {
+                    DB::afterCommit(static fn () => $disk->delete($previousCover));
+                }
+
+                return $saved;
+            }, attempts: 3);
+        } catch (Throwable $exception) {
+            if ($newCover !== null) {
+                try {
+                    if (! Category::withTrashed()->useWritePdo()->where('cover_path', $newCover)->exists() && $disk->exists($newCover) && ! $disk->delete($newCover)) {
+                        Log::warning('O disco público recusou a remoção da capa não vinculada.', ['path' => $newCover]);
+                    }
+                } catch (Throwable $cleanupException) {
+                    Log::warning('Não foi possível limpar a capa após a falha do cadastro.', [
+                        'path' => $newCover,
+                        'exception_class' => $cleanupException::class,
+                    ]);
+                }
+            }
+            throw $exception;
+        }
     }
 
     public function toggleCategoryStatus(Category $category): Category
@@ -216,7 +260,7 @@ class AdminCatalogService
      */
     public function createProduct(array $data): Product
     {
-        return DB::transaction(function () use ($data): Product {
+        return $this->images->saveProductWithUploads(function () use ($data): Product {
             $category = Category::withTrashed()
                 ->whereKey((int) $data['category_id'])
                 ->sharedLock()
@@ -241,7 +285,7 @@ class AdminCatalogService
                 'is_active' => (bool) ($data['is_active'] ?? true),
                 'is_featured' => (bool) ($data['is_featured'] ?? false),
             ]);
-        }, attempts: 3);
+        }, $data['images'] ?? [], isset($data['primary_image']) ? (int) $data['primary_image'] : null);
     }
 
     /**
@@ -249,7 +293,7 @@ class AdminCatalogService
      */
     public function updateProduct(Product $product, array $data): Product
     {
-        return DB::transaction(function () use ($product, $data): Product {
+        return $this->images->saveProductWithUploads(function () use ($product, $data): Product {
             $lockedProduct = Product::query()
                 ->whereKey($product->id)
                 ->lockForUpdate()
@@ -285,7 +329,7 @@ class AdminCatalogService
             ]);
 
             return $lockedProduct->fresh(['category']);
-        }, attempts: 3);
+        }, $data['images'] ?? [], isset($data['primary_image']) ? (int) $data['primary_image'] : null);
     }
 
     public function toggleProductStatus(Product $product): Product
