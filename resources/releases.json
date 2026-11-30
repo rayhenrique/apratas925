@@ -1,6 +1,18 @@
 {
-    "current_version": "v0.5.1",
+    "current_version": "v0.6.0",
     "releases": [
+        {
+            "version": "v0.6.0",
+            "release_date": "2026-11-30",
+            "title": "Privacidade, transparência e experiência de compra",
+            "summary": "Os dados da loja podem ser atualizados pelo painel, e as clientes têm orientações mais claras para comprar e acompanhar o pedido pelo WhatsApp.",
+            "highlights": [
+                "Preencha os dados empresariais nas Configurações da Loja e acompanhe a pendência do CNPJ.",
+                "Confira as páginas sobre privacidade, entrega e devoluções, que ficam em revisão até a aprovação.",
+                "As clientes encontram todas as coleções pelo menu, veem joias disponíveis em destaque e têm uma alternativa manual para continuar a compra se o WhatsApp não abrir."
+            ],
+            "show_modal": true
+        },
         {
             "version": "v0.5.1",
             "release_date": "2026-11-29",

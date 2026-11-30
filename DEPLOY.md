@@ -105,7 +105,7 @@ O fluxo atual usa o origin público por HTTPS. Antes de o proprietário mudar a 
 
 ## Backup, falhas e recuperação operacional
 
-Preencha os dados empresariais autorizados no painel, em **Configurações da Loja → Dados empresariais**. As migrations incrementais adicionam os dados à configuração da loja e campos opcionais de registro dos documentos em usuários e pedidos. Confira os cookies servidos por HTTPS antes da aprovação das minutas. Siga o [guia de privacidade e SEO](docs/PRIVACIDADE-SEO.md).
+Na atualização para a v0.6.0, o script aplica as migrations incrementais que acrescentam os dados empresariais à configuração da loja e os campos opcionais de registro dos documentos em usuários e pedidos. Preencha os dados autorizados em **Configurações da Loja → Dados empresariais**. Preencha o CNPJ quando tiver o número oficial e confira os cookies servidos por HTTPS antes de homologar as minutas. Siga o [guia de privacidade e SEO](docs/PRIVACIDADE-SEO.md).
 
 A v0.5.0 inclui a migration incremental da capa opcional de coleção. O fluxo de deploy aplica essa migration e continua usando o disco público existente para as fotos.
 

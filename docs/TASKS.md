@@ -32,7 +32,7 @@
 
 - [x] **v0.5.1: Refinamento visual da faixa de benefícios**. Adicionar os quatro ícones e conferir o alinhamento no celular e no computador.
 
-- [x] Preparar minutas legais, privacidade do checkout e refinamentos da vitrine. Consulte o [guia de privacidade e SEO](PRIVACIDADE-SEO.md).
+- [x] **v0.6.0: Privacidade, transparência e experiência de compra**. Preparar minutas legais, privacidade do checkout e refinamentos da vitrine. Consulte o [guia de privacidade e SEO](PRIVACIDADE-SEO.md).
 - [x] Adicionar Dados empresariais no painel e aviso informativo de cookies essenciais.
 - [ ] Cadastrar os dados autorizados em produção, regularizar o CNPJ e homologar as minutas e condições comerciais com o proprietário.
 - [ ] Avaliar a necessidade de CPF quando houver exigência fiscal, logística ou de integração com Mercado Pago.
