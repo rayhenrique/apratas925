@@ -25,7 +25,7 @@
 @endphp
 
 <header class="sticky top-0 z-30 border-b border-hairline bg-surface">
-    <div class="editorial-container grid min-h-[62px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 py-1 sm:gap-4 lg:min-h-[69px]">
+    <div class="editorial-container grid min-h-[62px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 py-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-4 lg:min-h-[69px]">
         {{-- Menu mobile --}}
         <div class="flex min-w-0 items-center gap-2">
             <button
@@ -56,14 +56,14 @@
         </div>
 
         {{-- Direita: Busca, Conta e Carrinho --}}
-        <div class="flex min-w-0 items-center justify-end gap-0.5 sm:gap-2">
+        <div class="flex min-w-0 items-center justify-end gap-0 min-[360px]:gap-0.5 sm:gap-2">
             <a
                 href="{{ route('products.index') }}"
                 @click.prevent="openSearch()"
                 :aria-expanded="searchOpen.toString()"
                 aria-controls="quick-search-modal"
                 aria-label="Buscar joias"
-                class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen"
+                class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="7.5" />
@@ -74,7 +74,7 @@
             <a
                 href="{{ $accountRoute }}"
                 aria-label="{{ $accountLabel }}"
-                class="touch-target editorial-press hidden items-center justify-center rounded-[4px] text-ink hover:bg-linen sm:inline-flex"
+                class="touch-target editorial-press inline-flex items-center justify-center rounded-[4px] text-ink hover:bg-linen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
                 <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="8" r="4" />
@@ -88,7 +88,7 @@
                 :aria-expanded="cartDrawerOpen.toString()"
                 aria-controls="cart-drawer"
                 aria-label="Abrir sacola ({{ $itemsCount }} {{ $itemsCount === 1 ? 'item' : 'itens' }})"
-                class="touch-target editorial-press relative inline-flex items-center justify-center gap-1.5 rounded-[4px] px-2 text-ink hover:bg-linen"
+                class="touch-target editorial-press relative inline-flex items-center justify-center gap-1.5 rounded-[4px] px-0 text-ink hover:bg-linen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:px-2"
             >
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />

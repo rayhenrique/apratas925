@@ -9,6 +9,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não publicado]
 
+## [v0.8.1] - 2026-11-30
+
+**Acesso rápido à conta no cabeçalho mobile**
+
+- Torna visível o ícone de conta no cabeçalho público mobile entre a busca e a sacola (`44px` de área de toque, `aria-label` contextual e foco acessível), preservando o menu hamburger, o cabeçalho desktop e o equilíbrio do logotipo de `320px` a `1440px`.
+
 ## [v0.8.0] - 2026-11-30
 
 **Gestão administrativa de usuários**

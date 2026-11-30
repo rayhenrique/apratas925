@@ -115,7 +115,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $response->assertSeeText('Central de Ajuda');
             $response->assertSeeText('Manual do Sistema');
             $response->assertSeeText('Histórico de Versões');
-            $response->assertSeeText('Versão v0.8.0');
+            $response->assertSeeText('Versão v0.8.1');
             $response->assertSeeText('Desenvolvido por KL Tecnologia');
             $response->assertSee('href="https://kltecnologia.com"', false);
         }
@@ -163,7 +163,7 @@ class Phase7HelpManualVersioningTest extends TestCase
 
         $versionsPage = $this->actingAs($admin)->get('/admin/versoes');
         $versionsPage->assertOk();
-        $versionsPage->assertSeeTextInOrder(['v0.8.0', 'v0.7.0', 'v0.6.0', 'v0.5.1', 'v0.5.0', 'v0.4.0', 'v0.3.2', 'v0.3.1', 'v0.3.0', 'v0.2.0', 'v0.1.0-mvp-local']);
+        $versionsPage->assertSeeTextInOrder(['v0.8.1', 'v0.8.0', 'v0.7.0', 'v0.6.0', 'v0.5.1', 'v0.5.0', 'v0.4.0', 'v0.3.2', 'v0.3.1', 'v0.3.0', 'v0.2.0', 'v0.1.0-mvp-local']);
 
         $rawReleasesJson = (string) file_get_contents(resource_path('releases.json'));
         $forbiddenJargon = [
@@ -505,6 +505,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $this->assertStringNotContainsString('v0.6.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.7.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.8.0', $html, "Página pública [{$publicUri}] não pode expor versão.");
+            $this->assertStringNotContainsString('v0.8.1', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('v0.1.0-mvp-local', $html, "Página pública [{$publicUri}] não pode expor versão.");
             $this->assertStringNotContainsString('adminReleaseModal', $html);
             $this->assertStringNotContainsString('admin-release-modal-title', $html);
@@ -539,6 +540,7 @@ class Phase7HelpManualVersioningTest extends TestCase
             $this->assertStringNotContainsString('v0.6.0', $bundleContents);
             $this->assertStringNotContainsString('v0.7.0', $bundleContents);
             $this->assertStringNotContainsString('v0.8.0', $bundleContents);
+            $this->assertStringNotContainsString('v0.8.1', $bundleContents);
             $this->assertStringNotContainsString('v0.1.0-mvp-local', $bundleContents);
         }
     }
