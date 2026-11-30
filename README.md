@@ -2,7 +2,7 @@
 
 **Loja virtual de joias em Prata 925, com vitrine editorial e atendimento pelo WhatsApp.**
 
-[![Versão v0.5.0](https://img.shields.io/badge/vers%C3%A3o-v0.5.0-303036)](CHANGELOG.md)
+[![Versão v0.5.1](https://img.shields.io/badge/vers%C3%A3o-v0.5.1-303036)](CHANGELOG.md)
 ![PHP 8.4 · Laravel 13](https://img.shields.io/badge/PHP%208.4-Laravel%2013-52525b)
 ![MySQL · Blade](https://img.shields.io/badge/MySQL-Blade-52525b)
 [![Software proprietário](https://img.shields.io/badge/software-propriet%C3%A1rio-303036)](LICENSE)
@@ -67,6 +67,7 @@ Prepare o esquema de testes com `php artisan migrate --env=testing` e rode `php 
 | Loja, pedidos, catálogo WooCommerce e publicação em lote | Entregues |
 | v0.4.0 · Identidade institucional e operação por releases | Entregue |
 | v0.5.0 · Nova identidade visual e gerenciamento de fotografias | Entregue |
+| v0.5.1 · Refinamento visual da faixa de benefícios | Entregue |
 | Mercado Pago | Previsto após homologação com o proprietário |
 | v1.0.0 · Homologação final e lançamento comercial | Em planejamento |
 

@@ -30,6 +30,8 @@
   - [x] Reorganizar a Home e a navegação, aplicar a marca na loja e no painel e permitir capa opcional de coleção. Consulte a [identidade visual](IDENTIDADE-VISUAL.md).
   - [x] Aceitar fotos no cadastro e na edição de produtos, com prévias, ordenação e escolha da principal.
 
+- [x] **v0.5.1: Refinamento visual da faixa de benefícios**. Adicionar os quatro ícones e conferir o alinhamento no celular e no computador.
+
 - [ ] **Fase 9: Mercado Pago após homologação com o proprietário**
   - [ ] Definir o escopo de PIX e cartão com o proprietário, implementar e homologar a integração em Sandbox. Preservar a arquitetura, as migrations e a flag desativada até a aprovação da operação.
 

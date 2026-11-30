@@ -7,6 +7,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [v0.5.1] - 2026-11-29
+
+- Adiciona quatro ícones SVG de traço fino à faixa de benefícios da Home, com alinhamento responsivo e ocultação para leitores de tela.
+
 ## [v0.5.0] - 2026-11-29
 
 - Aplica a nova identidade da A. Pratas 925 à vitrine e ao painel, com navegação responsiva, recursos de marca otimizados e uma Home que prioriza fotos de joias disponíveis.

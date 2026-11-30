@@ -1,6 +1,16 @@
 {
-    "current_version": "v0.5.0",
+    "current_version": "v0.5.1",
     "releases": [
+        {
+            "version": "v0.5.1",
+            "release_date": "2026-11-29",
+            "title": "Refinamento visual da faixa de benefícios",
+            "summary": "A página inicial usa quatro ícones discretos para facilitar a leitura dos benefícios da loja.",
+            "highlights": [
+                "Identifique de relance a prata legítima, o frete grátis, o atendimento pelo WhatsApp e o estoque atualizado, no celular ou no computador."
+            ],
+            "show_modal": false
+        },
         {
             "version": "v0.5.0",
             "release_date": "2026-11-29",
