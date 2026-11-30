@@ -9,6 +9,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não publicado]
 
+## [v0.8.0] - 2026-11-30
+
+**Gestão administrativa de usuários**
+
+- Adiciona CRUD administrativo completo em `/admin/usuarios` (`admin.users.*`, middleware `auth`, `admin` e `sensitive.headers`), com `AdminUserController`, `AdminUserService`, `UserPolicy`, `FormRequests` dedicados (`UserIndexRequest`, `StoreAdminUserRequest`, `UpdateAdminUserRequest`, `DestroyAdminUserRequest`) e item "Usuários" na sidebar.
+- Centraliza a política de senha forte administrativa em `App\Support\AdminPasswordPolicy` (mínimo 12 caracteres, letras, números e bloqueio de senhas previsíveis), aplicada no seeder local, CLI `app:create-admin`, cadastro/edição/promoção de administradores e recuperação de senha (`ResetPasswordRequest`).
+- Exige confirmação de `current_password` em operações sensíveis (criação de admin, alteração de perfil/senha/e-mail administrativo e exclusão), preserva `role` fora de `$fillable` e não fabrica `email_verified_at` nem aceites legais.
+- Implementa bloqueio transacional com locks determinísticos contra autoexclusão, autorrebaixamento, remoção/rebaixamento do último administrador sob concorrência e exclusão de usuários com pedidos vinculados, além da revogação de sessões, `remember_token` e `password_reset_tokens` (preservando a sessão atual do administrador que altera a própria conta).
+- Atualiza Manual do Sistema (Capítulo 13), Central de Ajuda administrativa, `docs/TASKS.md` e `resources/releases.json` (`show_modal=true`).
+
 ## [v0.7.0] - 2026-11-30
 
 **Estatísticas de audiência e refinamento de privacidade**

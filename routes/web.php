@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Account\OrderController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HelpController as AdminHelpController;
@@ -222,6 +223,23 @@ Route::middleware(['auth', 'admin', 'sensitive.headers'])
         Route::post('/pedidos/{order}/revogar-token-visitante', [AdminOrderController::class, 'revokeGuestToken'])
             ->whereNumber('order')
             ->name('orders.revoke-guest-token');
+
+        // Usuários (admin e customer; sem SoftDeletes e sem exclusão com pedidos vinculados)
+        Route::get('/usuarios', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('/usuarios/criar', [AdminUserController::class, 'create'])->name('users.create');
+        Route::post('/usuarios', [AdminUserController::class, 'store'])->name('users.store');
+        Route::get('/usuarios/{user}', [AdminUserController::class, 'show'])
+            ->whereNumber('user')
+            ->name('users.show');
+        Route::get('/usuarios/{user}/editar', [AdminUserController::class, 'edit'])
+            ->whereNumber('user')
+            ->name('users.edit');
+        Route::put('/usuarios/{user}', [AdminUserController::class, 'update'])
+            ->whereNumber('user')
+            ->name('users.update');
+        Route::delete('/usuarios/{user}', [AdminUserController::class, 'destroy'])
+            ->whereNumber('user')
+            ->name('users.destroy');
 
         // Configurações da loja (WhatsApp + frete grátis)
         Route::get('/configuracoes', [AdminStoreSettingController::class, 'edit'])->name('settings.edit');

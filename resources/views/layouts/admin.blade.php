@@ -44,6 +44,12 @@
             'icon' => 'receipt',
         ],
         [
+            'label' => 'Usuários',
+            'href' => route('admin.users.index'),
+            'active' => request()->routeIs('admin.users.*'),
+            'icon' => 'users',
+        ],
+        [
             'label' => 'Configurações',
             'href' => route('admin.settings.edit'),
             'active' => request()->routeIs('admin.settings.*'),

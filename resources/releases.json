@@ -1,6 +1,19 @@
 {
-    "current_version": "v0.7.0",
+    "current_version": "v0.8.0",
     "releases": [
+        {
+            "version": "v0.8.0",
+            "release_date": "2026-11-30",
+            "title": "Gestão administrativa de usuários e reforço de segurança de acesso",
+            "summary": "Agora você pode consultar, cadastrar, editar e organizar contas de clientes e administradores diretamente pelo painel, com confirmações de segurança para ações sensíveis.",
+            "highlights": [
+                "Nova tela de Usuários no menu lateral com busca por nome, e-mail ou telefone, filtro por perfil e visualização dos pedidos vinculados à conta.",
+                "Cadastro e edição de clientes e administradores com senha forte obrigatória para contas administrativas e confirmação da sua senha atual em alterações sensíveis.",
+                "Proteção automática contra autoexclusão, autorrebaixamento, remoção do último administrador ativo e exclusão de contas com histórico de pedidos.",
+                "Encerramento automático de sessões e links de recuperação anteriores sempre que senha, perfil ou e-mail de acesso forem alterados."
+            ],
+            "show_modal": true
+        },
         {
             "version": "v0.7.0",
             "release_date": "2026-11-30",

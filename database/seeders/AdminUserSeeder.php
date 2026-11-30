@@ -2,33 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Support\AdminPasswordPolicy;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use RuntimeException;
+use SensitiveParameter;
 
 class AdminUserSeeder extends Seeder
 {
-    /**
-     * Senhas previsíveis proibidas para contas administrativas.
-     *
-     * @var array<int, string>
-     */
-    private const FORBIDDEN_PASSWORDS = [
-        'password',
-        'admin123',
-        'admin',
-        '123456',
-        '12345678',
-        '123456789',
-        'qwerty',
-        'apratas925',
-        'apratas',
-        'changeme',
-        'root',
-    ];
-
     /**
      * Run the database seeds.
      */
@@ -75,14 +58,8 @@ class AdminUserSeeder extends Seeder
         ]);
     }
 
-    public static function assertStrongPassword(string $password): void
+    public static function assertStrongPassword(#[SensitiveParameter] string $password): void
     {
-        $normalized = mb_strtolower(trim($password));
-
-        if (mb_strlen($password) < 12 || in_array($normalized, self::FORBIDDEN_PASSWORDS, true)) {
-            throw new RuntimeException(
-                'Senha administrativa inválida: informe uma senha forte com ao menos 12 caracteres e não previsível.'
-            );
-        }
+        AdminPasswordPolicy::assertStrong($password);
     }
 }

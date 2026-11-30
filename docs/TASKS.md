@@ -38,6 +38,7 @@
 - [ ] Avaliar a necessidade de CPF quando houver exigência fiscal, logística ou de integração com Mercado Pago.
 - [x] **v0.7.0: Estatísticas de audiência e refinamento de privacidade**. Medição agregada com controle no painel e aviso de cookies discreto.
 - [ ] Homologar a avaliação de legítimo interesse antes de ativar cada modo de audiência.
+- [x] **v0.8.0: Gestão administrativa de usuários**. CRUD completo em `/admin/usuarios` (`admin` e `customer`), `UserPolicy`, `AdminUserService` com locks transacionais contra remoção do último administrador e proteção de pedidos vinculados, política centralizada de senha administrativa (`AdminPasswordPolicy`) e revogação de sessões/tokens após alterações sensíveis.
 
 - [ ] **Fase 9: Mercado Pago após homologação com o proprietário**
   - [ ] Definir o escopo de PIX e cartão com o proprietário, implementar e homologar a integração em Sandbox. Preservar a arquitetura, as migrations e a flag desativada até a aprovação da operação.

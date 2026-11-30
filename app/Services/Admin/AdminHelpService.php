@@ -276,6 +276,20 @@ class AdminHelpService
                 ],
                 'attention' => 'O responsável pela hospedagem deve seguir o DEPLOY.md para a primeira instalação do recurso e para recuperar uma atualização interrompida.',
             ],
+            [
+                'id' => 'usuarios',
+                'number' => '13',
+                'title' => 'Gestão de Usuários e Perfis de Acesso',
+                'summary' => 'Como consultar clientes cadastrados, criar novos administradores e manter a segurança das contas.',
+                'shortcut_label' => 'Gerenciar Usuários',
+                'shortcut_route' => 'admin.users.index',
+                'steps' => [
+                    'Acesse "Usuários" no menu lateral para pesquisar contas por nome, e-mail ou telefone, filtrar entre Clientes e Administradores e abrir os detalhes de cada cadastro.',
+                    'Para criar ou editar uma conta, preencha nome, e-mail, telefone opcional e o perfil de acesso. Na edição, deixe a senha em branco para mantê-la inalterada.',
+                    'Alterações sensíveis (criar ou promover administrador, trocar senha, mudar perfil, alterar e-mail administrativo ou excluir uma conta) exigem confirmar sua senha atual de administrador e encerram sessões e links de recuperação anteriores.',
+                ],
+                'attention' => 'Por proteção da operação, não é possível excluir ou rebaixar a própria conta administrativa, remover o último administrador ativo nem excluir usuários que possuam pedidos vinculados.',
+            ],
         ];
     }
 
@@ -403,6 +417,29 @@ class AdminHelpService
                         'module_route' => 'admin.orders.index',
                         'manual_chapter_id' => 'rastreio',
                         'manual_chapter_label' => 'Capítulo 10 — Rastreio e Entrega',
+                    ],
+                ],
+            ],
+            [
+                'slug' => 'usuarios-e-acessos',
+                'title' => 'Usuários e Perfis de Acesso',
+                'description' => 'Cadastro de clientes e administradores, senhas fortes e regras de exclusão.',
+                'items' => [
+                    [
+                        'question' => 'Por que o painel pediu minha senha atual ao cadastrar ou editar um administrador?',
+                        'answer' => 'Operações que alteram privilégios ou acesso (criar ou promover um administrador, redefinir senha, trocar perfil, alterar e-mail de administrador ou excluir uma conta) exigem a confirmação da sua senha atual para proteger a loja contra ações indevidas.',
+                        'module_label' => 'Abrir Usuários',
+                        'module_route' => 'admin.users.index',
+                        'manual_chapter_id' => 'usuarios',
+                        'manual_chapter_label' => 'Capítulo 13 — Usuários e Acessos',
+                    ],
+                    [
+                        'question' => 'Por que não consigo excluir determinado cliente ou administrador?',
+                        'answer' => 'Por segurança e preservação do histórico comercial, o sistema bloqueia a exclusão de contas que possuem pedidos vinculados, da sua própria conta conectada e do último administrador ativo do painel.',
+                        'module_label' => 'Abrir Usuários',
+                        'module_route' => 'admin.users.index',
+                        'manual_chapter_id' => 'usuarios',
+                        'manual_chapter_label' => 'Capítulo 13 — Usuários e Acessos',
                     ],
                 ],
             ],

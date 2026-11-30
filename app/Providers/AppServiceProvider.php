@@ -8,12 +8,14 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
+use App\Models\User;
 use App\Policies\CategoryPolicy;
 use App\Policies\OrderPolicy;
 use App\Policies\ProductImagePolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\ProductVariantPolicy;
 use App\Policies\StoreSettingPolicy;
+use App\Policies\UserPolicy;
 use App\View\Composers\AdminLayoutComposer;
 use App\View\Composers\StorefrontLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -62,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ProductImage::class, ProductImagePolicy::class);
         Gate::policy(StoreSetting::class, StoreSettingPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
 
         $forgetCategoriesCache = static fn () => StorefrontLayoutComposer::invalidateCategoriesCacheAfterCommit();
         Category::saved($forgetCategoriesCache);

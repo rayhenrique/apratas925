@@ -4,13 +4,12 @@ namespace App\Console\Commands;
 
 use App\Enums\UserRole;
 use App\Models\User;
-use Database\Seeders\AdminUserSeeder;
+use App\Support\AdminPasswordPolicy;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -104,7 +103,7 @@ class CreateAdminCommand extends Command
         }
 
         try {
-            AdminUserSeeder::assertStrongPassword($password);
+            AdminPasswordPolicy::assertStrong($password);
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
 
@@ -113,7 +112,7 @@ class CreateAdminCommand extends Command
 
         $passwordValidator = Validator::make(
             ['password' => $password],
-            ['password' => ['required', 'string', Password::min(12)->letters()->numbers()]],
+            ['password' => ['required', 'string', ...AdminPasswordPolicy::rules()]],
             [
                 'password.min' => 'A senha administrativa deve conter ao menos 12 caracteres.',
             ]
